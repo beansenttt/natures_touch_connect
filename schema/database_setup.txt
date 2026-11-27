@@ -1,0 +1,133 @@
+DROP DATABASE IF EXISTS natures_touch_db;
+CREATE DATABASE natures_touch_db;
+USE natures_touch_db;
+
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    full_name VARCHAR(100) NOT NULL,
+    role ENUM('admin','cashier') NOT NULL DEFAULT 'cashier',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_login DATETIME NULL
+);
+
+CREATE TABLE categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL,
+    sort_order INT DEFAULT 0
+);
+
+CREATE TABLE menu_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    category_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    price DECIMAL(10,2) NOT NULL,
+    is_available TINYINT(1) NOT NULL DEFAULT 1,
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    image_url VARCHAR(255) DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_ref VARCHAR(20) UNIQUE NOT NULL,
+    cashier_id INT NOT NULL,
+    subtotal DECIMAL(10,2) NOT NULL,
+    tax DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    discount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    total DECIMAL(10,2) NOT NULL,
+    payment_method ENUM('cash','gcash') NOT NULL,
+    amount_tendered DECIMAL(10,2) NOT NULL,
+    change_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (cashier_id) REFERENCES users(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    menu_item_id INT NOT NULL,
+    item_name VARCHAR(100) NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    quantity INT NOT NULL,
+    line_total DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
+    FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE gallery_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100) NOT NULL,
+    description VARCHAR(255) DEFAULT '',
+    image_url VARCHAR(255) DEFAULT NULL,
+    icon_class VARCHAR(50) DEFAULT 'bi-image',
+    badge_text VARCHAR(50) DEFAULT 'Cafe Life',
+    sort_order INT DEFAULT 0,
+    is_active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_orders_order_ref ON orders(order_ref);
+CREATE INDEX idx_orders_cashier_id ON orders(cashier_id);
+CREATE INDEX idx_menu_items_category_id ON menu_items(category_id);
+CREATE INDEX idx_menu_items_is_deleted ON menu_items(is_deleted);
+CREATE INDEX idx_menu_items_is_available ON menu_items(is_available);
+
+-- IMPORTANT: Set passwords using PHP password_hash() before production use.
+-- Example: $hash = password_hash('your_secure_password', PASSWORD_BCRYPT);
+-- Do NOT use default passwords in production.
+INSERT INTO users (username, password_hash, full_name, role) VALUES 
+('admin', '$2y$10$0TNI4K6yoN4MT8hYVUgniuDnXnkGTHqcYFOS0fCrIym6QoZ.gMCnG', 'System Administrator', 'admin'),
+('cashier1', '$2y$10$dcqtPLSrKl87JofBPJdviOAC7BJyzURjsQr2ii5wt91DtB4WS14Pq', 'Maria Santos', 'cashier');
+
+INSERT INTO categories (name, sort_order) VALUES
+('Coffee & Drinks', 1),
+('Comfort Food', 2),
+('Croffles & Sweets', 3),
+('Chef & Garden Specials', 4);
+
+INSERT INTO menu_items (category_id, name, description, price) VALUES
+-- Category 1: Coffee & Drinks
+(1, 'Signature Blue Lemonade', 'Crisp, refreshing iced citrus drink with a vibrant blue hue', 45.00),
+(1, 'Iced Caramel Macchiato', 'Espresso layered with fresh milk and caramel drizzle', 95.00),
+(1, 'Batangas Barako Brew', 'Authentic locally roasted strong kapeng Barako', 65.00),
+(1, 'Creamy Matcha Green Tea Frappe', 'Velvety ice-blended matcha green tea with sweet cream', 110.00),
+(1, 'Classic Brown Sugar Pearl Milk Tea', 'Creamy milk tea with sweet chewy brown sugar boba', 85.00),
+
+-- Category 2: Comfort Food
+(2, 'Chicken Fillet on Stick with Sauce', 'Crispy chicken fillet skewer with special sauce, rice, nori & blue lemonade', 99.00),
+(2, 'Creamy Buldak Carbonara', 'Korean spicy noodles cooked in rich, creamy carbonara sauce', 135.00),
+(2, 'Herb-Crusted Chicken Inasal', 'Grilled chicken inasal topped with aromatic garden herbs & garlic rice', 185.00),
+(2, 'Garden Fresh Sizzling Tofu', 'Crispy tofu cubes with bell peppers and savory herb sauce', 140.00),
+
+-- Category 3: Croffles & Sweets
+(3, 'Signature Golden Croffle', 'Crispy butter croissant waffle with honey butter glaze', 85.00),
+(3, 'Ube Halaya Croffle Delight', 'Warm crispy croffle topped with rich ube halaya and sweet cream', 95.00),
+(3, 'Buko Pandan Garden Parfait', 'Layered pandan jelly, sweet coconut strings, and cream', 110.00),
+
+-- Category 4: Chef & Garden Specials
+(4, 'Nature''s Touch Platter', 'Loaded finger food platter with chicken bites, fries, and house dips', 220.00),
+(4, 'Plantita Potted Succulent', 'Fresh healthy potted succulent to bring the garden vibe home', 150.00);
+
+INSERT INTO gallery_items (title, description, icon_class, badge_text, sort_order) VALUES
+('Night Garden Lights', 'Cozy evening fairy lights across our garden patio', 'bi-stars', 'Ambiance', 1),
+('Chicken Fillet Stick', 'Crispy, golden-fried chicken skewers served hot', 'bi-egg-fried', 'Comfort Food', 2),
+('Buldak Carbonara', 'Creamy, spicy Korean-style carbonara noodle delicacy', 'bi-fire', 'Signature Dish', 3),
+('Golden Croffles', 'Buttery croissant-waffles served fresh with sweet toppings', 'bi-cake2', 'Desserts', 4),
+('Mountain View Patio', 'Relaxing outdoor seating overlooking scenic Nasugbu hills', 'bi-sunset', 'Outdoor Patio', 5),
+('Plantita Sanctuary', 'Surrounded by lush monsteras and flourishing green houseplants', 'bi-flower1', 'Garden Haven', 6);
+
+
+/*
+PHP Helper for Hash Generation:
+<?php
+// Run this snippet to generate secure hashes for new passwords
+echo password_hash('your_password_here', PASSWORD_BCRYPT);
+?>
+*/
