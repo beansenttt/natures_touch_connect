@@ -3,6 +3,102 @@ let cart = [];
 let products = [];
 let activeCategory = 'all';
 let searchQuery = '';
+let activeMobileTab = 'menu';
+let checkoutInFlight = false;
+let pendingCheckout = null;
+
+function safeSessionStorageGet(key) {
+    try {
+        return (typeof sessionStorage !== 'undefined' && sessionStorage) ? sessionStorage.getItem(key) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function safeSessionStorageSet(key, val) {
+    try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+            sessionStorage.setItem(key, val);
+        }
+    } catch (e) {}
+}
+
+function safeSessionStorageRemove(key) {
+    try {
+        if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+            sessionStorage.removeItem(key);
+        }
+    } catch (e) {}
+}
+
+function generateIdempotencyKey() {
+    try {
+        if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') {
+            return 'pos_' + crypto.randomUUID().replace(/-/g, '');
+        }
+        if (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') {
+            const arr = new Uint8Array(16);
+            crypto.getRandomValues(arr);
+            return 'pos_' + Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+        }
+    } catch (e) {}
+    return 'pos_' + Date.now().toString(16) + '_' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
+}
+
+function getPendingCheckoutStorageKey() {
+    const cid = (typeof POS_CONFIG !== 'undefined' && POS_CONFIG && POS_CONFIG.cashierId) ? POS_CONFIG.cashierId : 'default';
+    return `nt_pos_pending_checkout_${cid}`;
+}
+
+function getCartSignature(method, tenderedValue) {
+    const normalized = cart.map(item => ({
+        id: parseInt(item.id, 10),
+        variant_id: item.variant_id ? parseInt(item.variant_id, 10) : null,
+        size_label: item.size_label || null,
+        quantity: parseInt(item.quantity, 10)
+    })).sort((a, b) => (a.id - b.id) || ((a.variant_id || 0) - (b.variant_id || 0)));
+    return JSON.stringify({ items: normalized, method: String(method || ''), tendered: Number(tenderedValue || 0).toFixed(2) });
+}
+
+function clearPendingCheckout() {
+    pendingCheckout = null;
+    safeSessionStorageRemove(getPendingCheckoutStorageKey());
+}
+
+function getOrCreatePendingCheckout(method, tenderedValue) {
+    const signature = getCartSignature(method, tenderedValue);
+    if (!pendingCheckout) {
+        const stored = safeSessionStorageGet(getPendingCheckoutStorageKey());
+        if (stored) {
+            try {
+                const parsed = JSON.parse(stored);
+                if (parsed && parsed.signature === signature && parsed.key) {
+                    pendingCheckout = parsed;
+                }
+            } catch (e) {}
+        }
+    }
+    if (pendingCheckout && pendingCheckout.signature === signature && pendingCheckout.key) {
+        return pendingCheckout;
+    }
+    pendingCheckout = {
+        key: generateIdempotencyKey(),
+        signature: signature,
+        createdAt: Date.now()
+    };
+    safeSessionStorageSet(getPendingCheckoutStorageKey(), JSON.stringify(pendingCheckout));
+    return pendingCheckout;
+}
+
+function getCartItemKey(id, variantId) {
+    const safeId = parseInt(id, 10);
+    const safeVar = variantId ? parseInt(variantId, 10) : 0;
+    return safeVar > 0 ? `${safeId}:v${safeVar}` : `${safeId}:base`;
+}
+
+function stripSizeSuffix(name) {
+    return String(name || '').replace(/\s*\((Regular|Medium|Large|B1T1)\)\s*$/i, '').trim();
+}
 
 // HTML escape helper to prevent DOM XSS
 function escapeHtml(str) {
@@ -11,13 +107,33 @@ function escapeHtml(str) {
     return div.innerHTML;
 }
 
+function getCategoryMeta(categoryName) {
+    const lower = String(categoryName || '').toLowerCase();
+    if (lower.includes('milk tea') || lower.includes('frappe') || lower.includes('fruit') || lower.includes('juice') || lower.includes('refresher')) {
+        return { icon: 'bi-cup-straw', tone: 'pos-placeholder-cold' };
+    }
+    if (lower.includes('coffee') || lower.includes('tea') || lower.includes('drink')) {
+        return { icon: 'bi-cup-hot-fill', tone: 'pos-placeholder-drink' };
+    }
+    if (lower.includes('croffle') || lower.includes('croissant') || lower.includes('sweet') || lower.includes('pastry')) {
+        return { icon: 'bi-cake2-fill', tone: 'pos-placeholder-sweet' };
+    }
+    if (lower.includes('snack') || lower.includes('barkada')) {
+        return { icon: 'bi-basket2-fill', tone: 'pos-placeholder-snack' };
+    }
+    if (lower.includes('rice') || lower.includes('meal')) {
+        return { icon: 'bi-fire', tone: 'pos-placeholder-food' };
+    }
+    return { icon: 'bi-cup-hot-fill', tone: 'pos-placeholder-drink' };
+}
+
 function initPosApp() {
     fetchProducts();
     bindEventListeners();
     if (typeof initClock === 'function') {
         initClock();
     }
-    if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
+    if (safeSessionStorageGet('nt_pos_focus_mode') === '1') {
         if (typeof window.enterPosFocusMode === 'function') {
             window.enterPosFocusMode();
         }
@@ -30,6 +146,52 @@ if (document.readyState === 'loading') {
     initPosApp();
 }
 
+function syncResponsivePanels() {
+    const btnShowMenu = document.getElementById('btnShowMobileMenu');
+    const btnShowCart = document.getElementById('btnShowMobileCart');
+    const leftPanel = document.getElementById('posLeftPanel');
+    const rightPanel = document.getElementById('posRightPanel');
+    const floatCart = document.getElementById('posMobileFloatingCart');
+
+    if (!leftPanel || !rightPanel) return;
+
+    const inFocus = document.body && document.body.classList && document.body.classList.contains('pos-focus-active');
+    const isSideBySide = (window.innerWidth >= 992) || (inFocus && window.innerWidth >= 768);
+
+    if (isSideBySide) {
+        leftPanel.style.display = 'flex';
+        rightPanel.style.display = 'flex';
+        if (floatCart) floatCart.style.display = 'none';
+        return;
+    }
+
+    if (activeMobileTab === 'cart') {
+        if (btnShowCart) {
+            btnShowCart.classList.add('btn-garden', 'active');
+            btnShowCart.classList.remove('btn-outline-garden-dark');
+        }
+        if (btnShowMenu) {
+            btnShowMenu.classList.remove('btn-garden', 'active');
+            btnShowMenu.classList.add('btn-outline-garden-dark');
+        }
+        leftPanel.style.display = 'none';
+        rightPanel.style.display = 'flex';
+        if (floatCart) floatCart.style.display = 'none';
+    } else {
+        if (btnShowMenu) {
+            btnShowMenu.classList.add('btn-garden', 'active');
+            btnShowMenu.classList.remove('btn-outline-garden-dark');
+        }
+        if (btnShowCart) {
+            btnShowCart.classList.remove('btn-garden', 'active');
+            btnShowCart.classList.add('btn-outline-garden-dark');
+        }
+        leftPanel.style.display = 'flex';
+        rightPanel.style.display = 'none';
+        updateFloatingCartBar();
+    }
+}
+
 function bindEventListeners() {
     // Category Tabs
     document.querySelectorAll('#posCategoryTabs .nav-link').forEach(btn => {
@@ -37,7 +199,6 @@ function bindEventListeners() {
             const btnTarget = e.currentTarget || e.target.closest('button');
             if (!btnTarget) return;
 
-            // Update active state
             document.querySelectorAll('#posCategoryTabs .nav-link').forEach(b => {
                 b.classList.remove('active', 'btn-garden');
                 b.classList.add('btn-garden-outline');
@@ -51,10 +212,13 @@ function bindEventListeners() {
     });
 
     // Search Input
-    document.getElementById('posSearch').addEventListener('input', (e) => {
-        searchQuery = e.target.value.toLowerCase();
-        renderProducts();
-    });
+    const searchEl = document.getElementById('posSearch');
+    if (searchEl) {
+        searchEl.addEventListener('input', (e) => {
+            searchQuery = e.target.value.toLowerCase();
+            renderProducts();
+        });
+    }
 
     // Payment Method Toggle
     document.querySelectorAll('input[name="payment_method"]').forEach(radio => {
@@ -62,7 +226,7 @@ function bindEventListeners() {
             const method = e.target.value;
             const cashContainer = document.getElementById('cashInputContainer');
             const cashTendered = document.getElementById('cashTendered');
-            
+
             if (method === 'cash') {
                 cashContainer.style.display = 'block';
                 cashTendered.value = '';
@@ -76,116 +240,87 @@ function bindEventListeners() {
     });
 
     // Cash Tendered Input
-    document.getElementById('cashTendered').addEventListener('input', calculateChange);
+    const cashTenderedEl = document.getElementById('cashTendered');
+    if (cashTenderedEl) {
+        cashTenderedEl.addEventListener('input', calculateChange);
+    }
 
     // Checkout Button
-    document.getElementById('checkoutBtn').addEventListener('click', handleCheckout);
+    const checkoutBtnEl = document.getElementById('checkoutBtn');
+    if (checkoutBtnEl) {
+        checkoutBtnEl.addEventListener('click', handleCheckout);
+    }
 
     // Mobile / Tablet Tab Switcher (Products vs Cart)
     const btnShowMenu = document.getElementById('btnShowMobileMenu');
     const btnShowCart = document.getElementById('btnShowMobileCart');
-    const leftPanel = document.getElementById('posLeftPanel');
-    const rightPanel = document.getElementById('posRightPanel');
     const floatCart = document.getElementById('posMobileFloatingCart');
 
-    if (btnShowMenu && btnShowCart && leftPanel && rightPanel) {
-        // Initial setup on page load for screens < 992px
-        if (window.innerWidth < 992) {
-            const isFocusTablet = window.innerWidth >= 768 && document.body.classList.contains('pos-focus-active');
-            if (isFocusTablet) {
-                leftPanel.style.display = 'flex';
-                rightPanel.style.display = 'flex';
-            } else {
-                leftPanel.style.display = 'flex';
-                rightPanel.style.display = 'none';
-                btnShowMenu.classList.add('btn-garden', 'active');
-                btnShowMenu.classList.remove('btn-outline-garden-dark');
-                btnShowCart.classList.remove('btn-garden', 'active');
-                btnShowCart.classList.add('btn-outline-garden-dark');
-            }
-        }
+    if (btnShowMenu && btnShowCart) {
+        syncResponsivePanels();
 
         btnShowMenu.addEventListener('click', () => {
-            btnShowMenu.classList.add('btn-garden', 'active');
-            btnShowMenu.classList.remove('btn-outline-garden-dark');
-            btnShowCart.classList.remove('btn-garden', 'active');
-            btnShowCart.classList.add('btn-outline-garden-dark');
-            
-            leftPanel.style.display = 'flex';
-            rightPanel.style.display = 'none';
-            updateFloatingCartBar();
+            activeMobileTab = 'menu';
+            syncResponsivePanels();
         });
 
         btnShowCart.addEventListener('click', () => {
-            btnShowCart.classList.add('btn-garden', 'active');
-            btnShowCart.classList.remove('btn-outline-garden-dark');
-            btnShowMenu.classList.remove('btn-garden', 'active');
-            btnShowMenu.classList.add('btn-outline-garden-dark');
-            
-            leftPanel.style.display = 'none';
-            rightPanel.style.display = 'flex';
-            if (floatCart) floatCart.style.display = 'none';
+            activeMobileTab = 'cart';
+            syncResponsivePanels();
         });
 
         if (floatCart) {
             floatCart.addEventListener('click', () => {
-                btnShowCart.click();
+                activeMobileTab = 'cart';
+                syncResponsivePanels();
             });
         }
 
-        window.addEventListener('resize', () => {
-            const inFocus = document.body.classList.contains('pos-focus-active');
-            if (window.innerWidth >= 992 || (inFocus && window.innerWidth >= 768)) {
-                leftPanel.style.display = 'flex';
-                rightPanel.style.display = 'flex';
-                if (floatCart) floatCart.style.display = 'none';
-            } else {
-                if (btnShowCart.classList.contains('active')) {
-                    leftPanel.style.display = 'none';
-                    rightPanel.style.display = 'flex';
-                    if (floatCart) floatCart.style.display = 'none';
-                } else {
-                    leftPanel.style.display = 'flex';
-                    rightPanel.style.display = 'none';
-                    updateFloatingCartBar();
-                }
-            }
+        window.addEventListener('resize', syncResponsivePanels);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(syncResponsivePanels, 80);
         });
     }
 
     // Clear Cart Button
-    document.getElementById('clearCartBtn').addEventListener('click', () => {
-        if (cart.length > 0) {
-            Swal.fire({
-                title: 'Clear Cart?',
-                text: 'Are you sure you want to remove all items?',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Yes, clear it!'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    cart = [];
-                    renderCart();
-                }
-            });
-        }
-    });
+    const clearCartBtnEl = document.getElementById('clearCartBtn');
+    if (clearCartBtnEl) {
+        clearCartBtnEl.addEventListener('click', () => {
+            if (cart.length > 0) {
+                Swal.fire({
+                    title: 'Clear Cart?',
+                    text: 'Are you sure you want to remove all items?',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#B83232',
+                    cancelButtonColor: '#5A655C',
+                    confirmButtonText: 'Yes, clear it!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        cart = [];
+                        clearPendingCheckout();
+                        renderCart();
+                    }
+                });
+            }
+        });
+    }
 
     // Focus Mode / Fullscreen Handlers
     initFocusMode();
 
     // Receipt Modal Buttons
-    document.getElementById('printReceiptBtn').addEventListener('click', printReceipt);
-    document.getElementById('newOrderBtn').addEventListener('click', newOrder);
+    const printBtn = document.getElementById('printReceiptBtn');
+    const newOrderBtn = document.getElementById('newOrderBtn');
+    if (printBtn) printBtn.addEventListener('click', printReceipt);
+    if (newOrderBtn) newOrderBtn.addEventListener('click', newOrder);
 }
 
 function fetchProducts() {
     fetch(`${POS_CONFIG.basePath}/api/menu_data.php?available_only=1`)
         .then(response => response.json())
         .then(data => {
-            products = data;
+            products = Array.isArray(data) ? data : [];
             renderProducts();
         })
         .catch(error => {
@@ -194,81 +329,230 @@ function fetchProducts() {
         });
 }
 
+function getCartQtyForItem(itemId) {
+    return cart.reduce((sum, c) => sum + (parseInt(c.id, 10) === parseInt(itemId, 10) ? c.quantity : 0), 0);
+}
+
+function syncProductCartBadges() {
+    document.querySelectorAll('#posProductGrid .pos-item-card').forEach(cardEl => {
+        const id = parseInt(cardEl.dataset.itemId, 10);
+        const qty = getCartQtyForItem(id);
+        const badgeEl = cardEl.querySelector('.pos-item-qty-pill');
+        if (qty > 0) {
+            cardEl.classList.add('in-cart');
+            if (badgeEl) {
+                badgeEl.textContent = qty;
+                badgeEl.style.display = 'inline-flex';
+            }
+        } else {
+            cardEl.classList.remove('in-cart');
+            if (badgeEl) {
+                badgeEl.style.display = 'none';
+            }
+        }
+    });
+}
+
+function openSizePicker(product) {
+    const modalEl = document.getElementById('posSizeModal');
+    const titleEl = document.getElementById('posSizeModalLabel');
+    const subEl = document.getElementById('posSizeModalSubtitle');
+    const listEl = document.getElementById('posSizeOptionsList');
+
+    if (!modalEl || !listEl || !product || !Array.isArray(product.variants) || product.variants.length === 0) {
+        addToCart(parseInt(product.id, 10), product.name, parseFloat(product.price));
+        return;
+    }
+
+    const baseName = product.base_name || stripSizeSuffix(product.name);
+    if (titleEl) titleEl.textContent = baseName;
+    if (subEl) subEl.textContent = 'Choose cup size or promo option';
+    listEl.innerHTML = '';
+
+    product.variants.forEach(variant => {
+        const vPrice = parseFloat(variant.price);
+        const vId = parseInt(variant.id, 10);
+        const vLabel = String(variant.size_label);
+        const existingItem = cart.find(c => getCartItemKey(c.id, c.variant_id) === getCartItemKey(product.id, vId));
+        const inCartQty = existingItem ? existingItem.quantity : 0;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn pos-size-option-btn d-flex justify-content-between align-items-center text-start px-3 py-2';
+        btn.setAttribute('data-variant-id', String(vId));
+        btn.setAttribute('data-size-label', vLabel);
+        btn.innerHTML = `
+            <span class="d-flex align-items-center gap-2">
+                <span class="fw-bold text-nt-dark">${escapeHtml(vLabel)}</span>
+                ${variant.is_default ? '<span class="badge nt-badge-sage rounded-pill" style="font-size: 0.65rem;">Standard</span>' : ''}
+                ${inCartQty > 0 ? `<span class="badge bg-nt-primary rounded-pill" style="font-size: 0.65rem;">${inCartQty} in cart</span>` : ''}
+            </span>
+            <span class="fw-bold font-monospace text-nt-primary">${formatCurrency(vPrice)}</span>
+        `;
+        btn.addEventListener('click', () => {
+            addToCart(parseInt(product.id, 10), baseName, vPrice, vId, vLabel);
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                const inst = bootstrap.Modal.getOrCreateInstance(modalEl);
+                inst.hide();
+            }
+        });
+        listEl.appendChild(btn);
+    });
+
+    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function handleProductTap(product) {
+    if (!product) return;
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+        openSizePicker(product);
+    } else {
+        addToCart(parseInt(product.id, 10), product.name, parseFloat(product.price));
+    }
+}
+
 function renderProducts() {
     const grid = document.getElementById('posProductGrid');
+    if (!grid) return;
     grid.innerHTML = '';
 
     const filtered = products.filter(p => {
         const matchesCat = activeCategory === 'all' || p.category_id == activeCategory;
-        const matchesSearch = p.name.toLowerCase().includes(searchQuery);
+        const nameLower = String(p.name || '').toLowerCase();
+        const baseLower = String(p.base_name || '').toLowerCase();
+        const matchesSearch = nameLower.includes(searchQuery) || baseLower.includes(searchQuery);
         return matchesCat && matchesSearch;
     });
 
     if (filtered.length === 0) {
-        grid.innerHTML = '<div class="col-12 text-center text-muted py-5">No items found</div>';
+        grid.innerHTML = `
+            <div class="col-12 text-center text-nt-muted py-5">
+                <div class="pos-empty-icon mb-2"><i class="bi bi-search"></i></div>
+                <div class="fw-semibold text-nt-dark">No items found</div>
+                <div class="small">Try a different search term or category.</div>
+            </div>
+        `;
         return;
     }
 
-    filtered.forEach(p => {
+    filtered.forEach((p, idx) => {
         const price = parseFloat(p.price);
-        
-        const card = document.createElement('div');
-        card.className = 'col-6 col-sm-6 col-md-4 col-xl-3';
-        
-        let imgHtml = '';
-        if (p.image_url) {
-            imgHtml = `<img src="${escapeHtml(POS_CONFIG.basePath + p.image_url)}" class="pos-item-img shadow-xs" alt="${escapeHtml(p.name)}">`;
-        } else {
-            imgHtml = `<div class="pos-item-placeholder shadow-xs"><i class="bi bi-cup-hot-fill text-nt-secondary"></i></div>`;
+        const itemId = parseInt(p.id, 10);
+        const qtyInCart = getCartQtyForItem(itemId);
+        const variants = Array.isArray(p.variants) ? p.variants : [];
+        const hasSizes = variants.length > 0;
+        const displayTitle = hasSizes ? (p.base_name || stripSizeSuffix(p.name)) : p.name;
+
+        let priceDisplay = formatCurrency(price);
+        if (hasSizes) {
+            const prices = variants.map(v => parseFloat(v.price)).filter(v => !isNaN(v));
+            const minP = Math.min(...prices);
+            const maxP = Math.max(...prices);
+            priceDisplay = minP === maxP ? formatCurrency(minP) : `₱${minP.toFixed(0)}–₱${maxP.toFixed(0)}`;
         }
-        
+
+        const card = document.createElement('div');
+        card.className = 'col-6 col-sm-6 col-md-4 col-xl-3 pos-tile-pop';
+        card.style.animationDelay = `${Math.min(idx, 12) * 22}ms`;
+
+        let mediaHtml = '';
+        if (p.image_url) {
+            const loadMode = idx < 12 ? 'eager' : 'lazy';
+            mediaHtml = `<img src="${escapeHtml(POS_CONFIG.basePath + p.image_url)}" class="pos-item-img" alt="${escapeHtml(displayTitle)}" loading="${loadMode}" decoding="async">`;
+        } else {
+            const catMeta = getCategoryMeta(p.category_name);
+            mediaHtml = `<div class="pos-item-placeholder ${catMeta.tone}"><i class="bi ${catMeta.icon}"></i></div>`;
+        }
+
         card.innerHTML = `
-            <div class="card h-100 pos-item-card shadow-sm border-0" data-item-id="${parseInt(p.id)}" data-item-name="${escapeHtml(p.name)}" data-item-price="${price}">
-                <div class="card-body text-center d-flex flex-column justify-content-between p-2 p-sm-3">
-                    ${imgHtml}
-                    <h6 class="card-title fw-bold text-nt-dark mb-1 text-truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h6>
-                    <div class="text-success fw-bold mt-auto small">${formatCurrency(price)}</div>
+            <div class="card h-100 pos-item-card shadow-xs ${qtyInCart > 0 ? 'in-cart' : ''}" role="button" tabindex="0" data-item-id="${itemId}" data-item-name="${escapeHtml(displayTitle)}" data-item-price="${price}" data-has-sizes="${hasSizes ? '1' : '0'}">
+                <div class="pos-item-media">
+                    ${mediaHtml}
+                    ${hasSizes ? `<span class="pos-size-chip">${variants.length} sizes</span>` : ''}
+                    <span class="pos-item-qty-pill" style="display: ${qtyInCart > 0 ? 'inline-flex' : 'none'};">${qtyInCart}</span>
+                </div>
+                <div class="card-body text-center d-flex flex-column justify-content-between p-2">
+                    <h6 class="card-title pos-item-title text-truncate-2 mb-2" title="${escapeHtml(displayTitle)}">${escapeHtml(displayTitle)}</h6>
+                    <div class="mt-auto">
+                        <span class="pos-item-price-pill">${escapeHtml(priceDisplay)}</span>
+                    </div>
                 </div>
             </div>
         `;
-        // Attach event listener safely instead of inline onclick
-        card.querySelector('.pos-item-card').addEventListener('click', function() {
-            addToCart(parseInt(this.dataset.itemId), this.dataset.itemName, parseFloat(this.dataset.itemPrice));
+        const cardEl = card.querySelector('.pos-item-card');
+        cardEl.addEventListener('click', () => handleProductTap(p));
+        cardEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleProductTap(p);
+            }
         });
         grid.appendChild(card);
     });
 }
 
-function addToCart(id, name, price) {
-    const existing = cart.find(item => item.id === id);
+function addToCart(id, name, price, variantId = null, sizeLabel = null) {
+    const safeId = parseInt(id, 10);
+    const safeVarId = variantId ? parseInt(variantId, 10) : null;
+    const safeSize = sizeLabel ? String(sizeLabel) : null;
+    const lineKey = getCartItemKey(safeId, safeVarId);
+
+    const existing = cart.find(item => getCartItemKey(item.id, item.variant_id) === lineKey);
     if (existing) {
         existing.quantity += 1;
     } else {
-        cart.push({ id, name, price, quantity: 1 });
+        cart.push({
+            id: safeId,
+            variant_id: safeVarId,
+            size_label: safeSize,
+            cart_key: lineKey,
+            name: String(name),
+            price: parseFloat(price),
+            quantity: 1
+        });
     }
+    clearPendingCheckout();
     renderCart();
-    
-    // Visual feedback
-    const rightPanel = document.querySelector('.pos-right-panel');
-    rightPanel.style.transition = 'background-color 0.2s';
-    rightPanel.style.backgroundColor = 'rgba(45, 90, 39, 0.1)';
-    setTimeout(() => {
-        rightPanel.style.backgroundColor = '#fff';
-    }, 200);
+
+    const rightHeader = document.getElementById('posRightHeader') || document.querySelector('.pos-right-header');
+    if (rightHeader && rightHeader.classList) {
+        rightHeader.classList.remove('pos-header-pulse');
+        void rightHeader.offsetWidth;
+        rightHeader.classList.add('pos-header-pulse');
+        setTimeout(() => {
+            rightHeader.classList.remove('pos-header-pulse');
+        }, 260);
+    }
 }
 
-function removeFromCart(id) {
-    cart = cart.filter(item => item.id !== id);
+function removeFromCart(idOrKey) {
+    const keyStr = String(idOrKey);
+    cart = cart.filter(item => {
+        if (keyStr.includes(':')) {
+            return getCartItemKey(item.id, item.variant_id) !== keyStr;
+        }
+        return item.id !== idOrKey;
+    });
+    clearPendingCheckout();
     renderCart();
 }
 
-function updateQuantity(id, delta) {
-    const item = cart.find(i => i.id === id);
+function updateQuantity(idOrKey, delta) {
+    const keyStr = String(idOrKey);
+    const item = cart.find(i => {
+        if (keyStr.includes(':')) {
+            return getCartItemKey(i.id, i.variant_id) === keyStr;
+        }
+        return i.id === idOrKey;
+    });
     if (item) {
         item.quantity += delta;
         if (item.quantity <= 0) {
-            removeFromCart(id);
+            removeFromCart(keyStr.includes(':') ? keyStr : item.id);
         } else {
+            clearPendingCheckout();
             renderCart();
         }
     }
@@ -294,31 +578,40 @@ function renderCart() {
     const cartList = document.getElementById('posCartList');
     const badge = document.getElementById('orderCountBadge');
     const checkoutBtn = document.getElementById('checkoutBtn');
-    
+
     let totalItems = 0;
     cart.forEach(i => totalItems += i.quantity);
     if (badge) {
         badge.textContent = totalItems;
-        badge.classList.remove('badge-bounce');
-        void badge.offsetWidth;
-        badge.classList.add('badge-bounce');
+        if (badge.classList) {
+            badge.classList.remove('badge-bounce');
+            void badge.offsetWidth;
+            badge.classList.add('badge-bounce');
+        }
     }
     const mobileCartBadge = document.getElementById('mobileCartBadge');
     if (mobileCartBadge) {
         mobileCartBadge.textContent = totalItems;
-        mobileCartBadge.classList.remove('badge-bounce');
-        void mobileCartBadge.offsetWidth;
-        mobileCartBadge.classList.add('badge-bounce');
+        if (mobileCartBadge.classList) {
+            mobileCartBadge.classList.remove('badge-bounce');
+            void mobileCartBadge.offsetWidth;
+            mobileCartBadge.classList.add('badge-bounce');
+        }
     }
 
+    syncProductCartBadges();
+
     if (cart.length === 0) {
-        cartList.innerHTML = `
-            <div class="text-center text-muted mt-5">
-                <i class="bi bi-cart-x fs-1"></i>
-                <p class="mt-2">Cart is empty</p>
-            </div>
-        `;
-        checkoutBtn.disabled = true;
+        if (cartList) {
+            cartList.innerHTML = `
+                <div class="pos-empty-state">
+                    <div class="pos-empty-icon"><i class="bi bi-cart3"></i></div>
+                    <div class="fw-bold text-nt-dark mb-1">Cart is empty</div>
+                    <p class="small text-nt-muted mb-0">Tap any menu item on the left to start an order.</p>
+                </div>
+            `;
+        }
+        if (checkoutBtn) checkoutBtn.disabled = true;
         document.getElementById('posSubtotal').textContent = '₱0.00';
         document.getElementById('posTax').textContent = '₱0.00';
         document.getElementById('posDiscount').textContent = '₱0.00';
@@ -328,74 +621,107 @@ function renderCart() {
         return;
     }
 
-    checkoutBtn.disabled = false;
-    cartList.innerHTML = '';
+    if (checkoutBtn && !checkoutInFlight) checkoutBtn.disabled = false;
+    if (cartList) {
+        cartList.innerHTML = '';
 
-    cart.forEach(item => {
-        const lineTotal = item.price * item.quantity;
-        const safeId = parseInt(item.id);
-        const row = document.createElement('div');
-        row.className = 'd-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded border';
-        row.innerHTML = `
-            <div class="flex-grow-1">
-                <div class="fw-bold text-nt-dark">${escapeHtml(item.name)}</div>
-                <div class="small text-muted">${formatCurrency(item.price)}</div>
-            </div>
-            <div class="d-flex align-items-center mx-3">
-                <button class="btn btn-sm btn-outline-secondary px-2 py-0 qty-minus" data-id="${safeId}">-</button>
-                <span class="mx-2 fw-bold" style="min-width: 20px; text-align: center;">${item.quantity}</span>
-                <button class="btn btn-sm btn-outline-secondary px-2 py-0 qty-plus" data-id="${safeId}">+</button>
-            </div>
-            <div class="text-end" style="min-width: 70px;">
-                <div class="fw-bold text-nt-primary mb-1">${formatCurrency(lineTotal)}</div>
-                <button class="btn btn-sm text-danger p-0 cart-remove" data-id="${safeId}"><i class="bi bi-trash"></i></button>
-            </div>
-        `;
-        row.querySelector('.qty-minus').addEventListener('click', () => updateQuantity(safeId, -1));
-        row.querySelector('.qty-plus').addEventListener('click', () => updateQuantity(safeId, 1));
-        row.querySelector('.cart-remove').addEventListener('click', () => removeFromCart(safeId));
-        cartList.appendChild(row);
-    });
+        cart.forEach(item => {
+            const lineTotal = item.price * item.quantity;
+            const lineKey = getCartItemKey(item.id, item.variant_id);
+            const sizeBadgeHtml = item.size_label
+                ? `<span class="badge nt-badge-gold rounded-pill ms-1" style="font-size: 0.66rem;">${escapeHtml(item.size_label)}</span>`
+                : '';
+            const row = document.createElement('div');
+            row.className = 'pos-cart-item';
+            row.innerHTML = `
+                <div class="pos-cart-item-info">
+                    <div class="pos-cart-item-name text-truncate-2">${escapeHtml(item.name)}${sizeBadgeHtml}</div>
+                    <div class="pos-cart-item-price">${formatCurrency(item.price)} each</div>
+                </div>
+                <div class="pos-qty-controls">
+                    <button type="button" class="pos-qty-btn qty-minus" data-key="${escapeHtml(lineKey)}" aria-label="Decrease quantity">&minus;</button>
+                    <span class="pos-qty-display">${item.quantity}</span>
+                    <button type="button" class="pos-qty-btn qty-plus" data-key="${escapeHtml(lineKey)}" aria-label="Increase quantity">+</button>
+                </div>
+                <div class="pos-item-total-col">
+                    <div class="pos-item-total">${formatCurrency(lineTotal)}</div>
+                    <button type="button" class="pos-remove-btn cart-remove" data-key="${escapeHtml(lineKey)}" title="Remove item" aria-label="Remove item"><i class="bi bi-trash"></i></button>
+                </div>
+            `;
+            row.querySelector('.qty-minus').addEventListener('click', () => updateQuantity(lineKey, -1));
+            row.querySelector('.qty-plus').addEventListener('click', () => updateQuantity(lineKey, 1));
+            row.querySelector('.cart-remove').addEventListener('click', () => removeFromCart(lineKey));
+            cartList.appendChild(row);
+        });
+    }
 
     const totals = calculateTotals();
     document.getElementById('posSubtotal').textContent = formatCurrency(totals.subtotal);
     document.getElementById('posTax').textContent = formatCurrency(totals.tax);
     document.getElementById('posDiscount').textContent = formatCurrency(totals.discount);
-    document.getElementById('posTotal').textContent = formatCurrency(totals.total);
-    
+    const totalEl = document.getElementById('posTotal');
+    totalEl.textContent = formatCurrency(totals.total);
+    if (totalEl.classList) {
+        totalEl.classList.remove('pos-total-pop');
+        void totalEl.offsetWidth;
+        totalEl.classList.add('pos-total-pop');
+    }
+
+    // Keep GCash tendered synced if cart changed while GCash is selected
+    const selectedMethodEl = document.querySelector('input[name="payment_method"]:checked');
+    if (selectedMethodEl && selectedMethodEl.value === 'gcash') {
+        const cashTenderedEl = document.getElementById('cashTendered');
+        if (cashTenderedEl) cashTenderedEl.value = totals.total.toFixed(2);
+    }
+
     calculateChange();
     updateFloatingCartBar();
 }
 
 function calculateChange() {
     const totals = calculateTotals();
-    const method = document.querySelector('input[name="payment_method"]:checked').value;
+    const methodEl = document.querySelector('input[name="payment_method"]:checked');
+    const method = methodEl ? methodEl.value : 'cash';
     const changeAmountEl = document.getElementById('changeAmount');
-    
+
     if (cart.length === 0) {
         changeAmountEl.textContent = '₱0.00';
-        changeAmountEl.className = 'text-success';
+        changeAmountEl.className = 'text-success fw-bold font-monospace';
         return;
     }
 
     if (method === 'cash') {
         const tendered = Math.round((parseFloat(document.getElementById('cashTendered').value) || 0) * 100) / 100;
         const change = Math.round((tendered - totals.total) * 100) / 100;
-        
+
         if (change < 0) {
             changeAmountEl.textContent = 'Insufficient';
             changeAmountEl.className = 'text-danger fw-bold';
         } else {
             changeAmountEl.textContent = formatCurrency(change);
-            changeAmountEl.className = 'text-success fw-bold';
+            changeAmountEl.className = 'text-success fw-bold font-monospace';
         }
     } else {
         changeAmountEl.textContent = '₱0.00';
-        changeAmountEl.className = 'text-success fw-bold';
+        changeAmountEl.className = 'text-success fw-bold font-monospace';
+    }
+}
+
+function setCheckoutBusy(isBusy) {
+    checkoutInFlight = isBusy;
+    const btn = document.getElementById('checkoutBtn');
+    if (!btn) return;
+    if (isBusy) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Processing...</span>';
+    } else {
+        btn.disabled = cart.length === 0;
+        btn.innerHTML = '<i class="bi bi-check-circle-fill"></i><span>Complete Order</span>';
     }
 }
 
 function handleCheckout() {
+    if (checkoutInFlight) return;
     if (cart.length === 0) {
         Swal.fire('Empty Cart', 'Please add items to cart first.', 'warning');
         return;
@@ -418,8 +744,8 @@ function handleCheckout() {
         text: `Total: ${formatCurrency(totals.total)}`,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#2D5A27',
-        cancelButtonColor: '#d33',
+        confirmButtonColor: '#1B4332',
+        cancelButtonColor: '#B83232',
         confirmButtonText: 'Yes, Complete Order'
     }).then((result) => {
         if (result.isConfirmed) {
@@ -428,43 +754,103 @@ function handleCheckout() {
     });
 }
 
+function syncGlobalCsrfFromPos(newToken) {
+    if (!newToken) return;
+    POS_CONFIG.csrfToken = newToken;
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) meta.setAttribute('content', newToken);
+    document.querySelectorAll('input[name="csrf_token"]').forEach(inp => {
+        inp.value = newToken;
+    });
+}
+
 function processCheckout(method, tenderedValue) {
+    if (checkoutInFlight) return;
+    const pending = getOrCreatePendingCheckout(method, tenderedValue);
+
     const payload = {
-        items: cart.map(item => ({ id: item.id, quantity: item.quantity })),
+        idempotency_key: pending.key,
+        items: cart.map(item => {
+            const entry = { id: item.id, quantity: item.quantity };
+            if (item.variant_id) entry.variant_id = item.variant_id;
+            if (item.size_label) entry.size_label = item.size_label;
+            return entry;
+        }),
         payment_method: method,
         amount_tendered: parseFloat(tenderedValue),
         csrf_token: POS_CONFIG.csrfToken
     };
 
+    setCheckoutBusy(true);
+
     fetch(`${POS_CONFIG.basePath}/api/pos_checkout.php`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Accept': 'application/json'
+            'Accept': 'application/json',
+            'X-Idempotency-Key': pending.key
         },
         body: JSON.stringify(payload)
     })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            if (data.new_csrf_token) {
-                POS_CONFIG.csrfToken = data.new_csrf_token;
-                document.querySelector('meta[name="csrf-token"]').setAttribute('content', data.new_csrf_token);
-            }
+    .then(async response => {
+        let data = null;
+        try {
+            data = await response.json();
+        } catch (parseErr) {
+            throw new Error('Malformed server response');
+        }
+        return { ok: response.ok, status: response.status, data };
+    })
+    .then(({ status, data }) => {
+        setCheckoutBusy(false);
+
+        if (data && data.new_csrf_token) {
+            syncGlobalCsrfFromPos(data.new_csrf_token);
+        }
+
+        if (data && data.success) {
+            clearPendingCheckout();
             showReceipt(data.order);
             cart = [];
             renderCart();
-            document.getElementById('cashTendered').value = '';
+            const cashEl = document.getElementById('cashTendered');
+            if (cashEl) cashEl.value = '';
+        } else if (status >= 500) {
+            // Keep pendingCheckout key so retry is safe
+            promptCheckoutRecovery(method, tenderedValue, (data && data.message) || 'Server error while finishing order.');
         } else {
-            Swal.fire('Error', data.message || 'Failed to process order', 'error');
-            if (data.new_csrf_token) {
-                POS_CONFIG.csrfToken = data.new_csrf_token;
+            // Definitive 4xx rejection (e.g., invalid cart/cash/auth) -> clear idempotency key
+            if (status === 400 || status === 409) {
+                clearPendingCheckout();
             }
+            Swal.fire('Error', (data && data.message) || 'Failed to process order', 'error');
         }
     })
     .catch(error => {
+        setCheckoutBusy(false);
         console.error('Checkout error:', error);
-        Swal.fire('Error', 'A network error occurred. Please try again.', 'error');
+        promptCheckoutRecovery(
+            method,
+            tenderedValue,
+            'Connection was interrupted before the receipt arrived. Retrying safely checks for the original receipt and prevents duplicate sales.'
+        );
+    });
+}
+
+function promptCheckoutRecovery(method, tenderedValue, message) {
+    Swal.fire({
+        icon: 'warning',
+        title: 'Connection Interrupted',
+        text: message,
+        showCancelButton: true,
+        confirmButtonColor: '#1B4332',
+        cancelButtonColor: '#5A655C',
+        confirmButtonText: 'Retry & Recover Receipt',
+        cancelButtonText: 'Keep Cart'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            processCheckout(method, tenderedValue);
+        }
     });
 }
 
@@ -480,15 +866,21 @@ function showReceipt(order) {
 
     const itemsContainer = document.getElementById('receiptItems');
     itemsContainer.innerHTML = '';
-    order.items.forEach(item => {
+    (order.items || []).forEach(item => {
+        const sizeLabel = item.size_label ? String(item.size_label) : '';
+        const cleanTitle = sizeLabel ? stripSizeSuffix(item.item_name) : String(item.item_name);
+        const sizeMetaHtml = sizeLabel
+            ? `<div class="small fw-semibold text-nt-primary" style="font-size: 0.72rem;">Size: ${escapeHtml(sizeLabel)}</div>`
+            : '';
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td class="align-top">${item.quantity}</td>
+            <td class="align-top font-monospace">${item.quantity}</td>
             <td>
-                <div>${escapeHtml(item.item_name)}</div>
-                <div class="text-muted" style="font-size: 0.75rem;">@ ${formatCurrency(item.unit_price)}</div>
+                <div class="fw-semibold">${escapeHtml(cleanTitle)}</div>
+                ${sizeMetaHtml}
+                <div class="text-nt-muted font-monospace" style="font-size: 0.72rem;">@ ${formatCurrency(item.unit_price)}</div>
             </td>
-            <td class="text-end align-top">${formatCurrency(item.line_total)}</td>
+            <td class="text-end align-top font-monospace">${formatCurrency(item.line_total)}</td>
         `;
         itemsContainer.appendChild(tr);
     });
@@ -498,7 +890,7 @@ function showReceipt(order) {
     document.getElementById('receiptDiscount').textContent = formatCurrency(order.discount);
     document.getElementById('receiptTotal').textContent = formatCurrency(order.total);
 
-    document.getElementById('receiptPaymentMethodLabel').textContent = 
+    document.getElementById('receiptPaymentMethodLabel').textContent =
         order.payment_method === 'cash' ? 'Cash Tendered:' : 'GCash Payment:';
     document.getElementById('receiptTendered').textContent = formatCurrency(order.amount_tendered);
     document.getElementById('receiptChange').textContent = formatCurrency(order.change_amount);
@@ -517,37 +909,38 @@ function newOrder() {
         modal.hide();
     }
     cart = [];
+    clearPendingCheckout();
     renderCart();
-    // Optional: Reset category and search
-    document.querySelector('button[data-category="all"]').click();
-    document.getElementById('posSearch').value = '';
+    const allCatBtn = document.querySelector('button[data-category="all"]');
+    if (allCatBtn) allCatBtn.click();
+    const posSearchEl = document.getElementById('posSearch');
+    if (posSearchEl) posSearchEl.value = '';
     searchQuery = '';
     renderProducts();
 }
 
 /**
- * Mobile Quick Floating Cart Bar
- * Appears when cart has items on phone screens and user is looking at product menu
+ * Mobile & Portrait-Tablet Quick Floating Cart Bar
+ * Appears when cart has items on single-panel layouts (< 992px, non-focus tablet) and product menu is visible.
  */
 function updateFloatingCartBar() {
     const floatBar = document.getElementById('posMobileFloatingCart');
     const badge = document.getElementById('floatCartBadge');
     const total = document.getElementById('floatCartTotal');
     const leftPanel = document.getElementById('posLeftPanel');
-    
+
     if (!floatBar) return;
-    
-    const inFocus = document.body.classList.contains('pos-focus-active');
-    const isTabletOrDesktop = window.innerWidth >= 768;
-    if (inFocus || isTabletOrDesktop) {
+
+    const inFocus = document.body && document.body.classList && document.body.classList.contains('pos-focus-active');
+    const isSideBySide = (window.innerWidth >= 992) || (inFocus && window.innerWidth >= 768);
+    if (isSideBySide) {
         floatBar.style.display = 'none';
         return;
     }
 
-    const isMobile = window.innerWidth < 768;
     const isLeftPanelVisible = leftPanel && leftPanel.style.display !== 'none';
-    
-    if (cart.length > 0 && isMobile && isLeftPanelVisible) {
+
+    if (cart.length > 0 && isLeftPanelVisible) {
         let totalItems = 0;
         cart.forEach(i => totalItems += i.quantity);
         const totals = calculateTotals();
@@ -567,28 +960,9 @@ let nativeFullscreenEngaged = false;
 
 function enterPosFocusModeInternal() {
     document.body.classList.add('pos-focus-active');
-    sessionStorage.setItem('nt_pos_focus_mode', '1');
+    safeSessionStorageSet('nt_pos_focus_mode', '1');
+    syncResponsivePanels();
 
-    const leftPanel = document.getElementById('posLeftPanel');
-    const rightPanel = document.getElementById('posRightPanel');
-    const btnShowCart = document.getElementById('btnShowMobileCart');
-
-    if (window.innerWidth >= 768) {
-        // Tablet & Desktop: split side-by-side
-        if (leftPanel) leftPanel.style.display = 'flex';
-        if (rightPanel) rightPanel.style.display = 'flex';
-    } else {
-        // Phone (< 768px): single panel full width
-        if (btnShowCart && btnShowCart.classList.contains('active')) {
-            if (leftPanel) leftPanel.style.display = 'none';
-            if (rightPanel) rightPanel.style.display = 'flex';
-        } else {
-            if (leftPanel) leftPanel.style.display = 'flex';
-            if (rightPanel) rightPanel.style.display = 'none';
-        }
-    }
-
-    // Attempt native fullscreen if supported
     const elem = document.documentElement;
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
         try {
@@ -598,40 +972,20 @@ function enterPosFocusModeInternal() {
                 if (p && typeof p.then === 'function') {
                     p.then(() => {
                         nativeFullscreenEngaged = true;
-                    }).catch(() => {
-                        // Application focus mode continues even if native fullscreen is not granted
-                    });
+                    }).catch(() => {});
                 } else {
                     nativeFullscreenEngaged = true;
                 }
             }
-        } catch (e) {
-            // Safe fallback
-        }
+        } catch (e) {}
     }
     updateFocusUiState(true);
 }
 
 function exitPosFocusModeInternal() {
     document.body.classList.remove('pos-focus-active');
-    sessionStorage.removeItem('nt_pos_focus_mode');
-
-    const leftPanel = document.getElementById('posLeftPanel');
-    const rightPanel = document.getElementById('posRightPanel');
-    const btnShowCart = document.getElementById('btnShowMobileCart');
-
-    if (window.innerWidth < 992) {
-        if (btnShowCart && btnShowCart.classList.contains('active')) {
-            if (leftPanel) leftPanel.style.display = 'none';
-            if (rightPanel) rightPanel.style.display = 'flex';
-        } else {
-            if (leftPanel) leftPanel.style.display = 'flex';
-            if (rightPanel) rightPanel.style.display = 'none';
-        }
-    } else {
-        if (leftPanel) leftPanel.style.display = '';
-        if (rightPanel) rightPanel.style.display = '';
-    }
+    safeSessionStorageRemove('nt_pos_focus_mode');
+    syncResponsivePanels();
 
     if (document.fullscreenElement || document.webkitFullscreenElement) {
         try {
@@ -698,7 +1052,7 @@ function updateFocusUiState(isActive) {
 function initClock() {
     const clockEl = document.getElementById('posFocusClock');
     const headerClockEl = document.getElementById('posHeaderDateTime');
-    
+
     function tick() {
         const now = new Date();
         const timeStr = now.toLocaleTimeString('en-US', {
@@ -708,11 +1062,11 @@ function initClock() {
             second: '2-digit',
             hour12: true
         });
-        
+
         if (clockEl) {
             clockEl.textContent = timeStr;
         }
-        
+
         if (headerClockEl) {
             const dateStr = now.toLocaleDateString('en-US', {
                 timeZone: 'Asia/Manila',
@@ -740,14 +1094,12 @@ function initFocusMode() {
     if (btnExit) btnExit.onclick = () => exitPosFocusModeInternal();
     if (btnTopbar) btnTopbar.onclick = () => togglePosFocusModeInternal();
 
-    // Listen for Escape key on keyboard
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && document.body.classList.contains('pos-focus-active')) {
             exitPosFocusModeInternal();
         }
     });
 
-    // Only exit focus mode if native fullscreen was actually active and the user exited it
     const fullscreenEvents = ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'];
     fullscreenEvents.forEach(evt => {
         document.addEventListener(evt, () => {
@@ -763,9 +1115,7 @@ function initFocusMode() {
         });
     });
 
-    // Check if session previously had focus mode active
-    if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
+    if (safeSessionStorageGet('nt_pos_focus_mode') === '1') {
         enterPosFocusModeInternal();
     }
 }
-

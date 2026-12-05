@@ -27,10 +27,15 @@ class Database {
         return $default;
     }
 
+    public static function resetInstance(): void {
+        self::$instance = null;
+    }
+
     public static function getInstance(): PDO {
         if (self::$instance === null) {
-            // Load optional .env file if it exists in project root
-            $envFile = __DIR__ . '/../.env';
+            // Load app configuration from APP_ENV_FILE (e.g. isolated test config) or project .env
+            $customEnvFile = self::getEnvVar('APP_ENV_FILE', '');
+            $envFile = $customEnvFile !== '' ? $customEnvFile : (__DIR__ . '/../.env');
             if (file_exists($envFile) && is_readable($envFile)) {
                 $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
                 if (is_array($lines)) {

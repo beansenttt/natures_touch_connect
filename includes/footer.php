@@ -8,9 +8,9 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
 
 <?php if ($isStaffPortal): ?>
             </div> <!-- End app-content-body -->
-            <footer class="app-staff-footer py-2 px-3 border-top bg-white text-muted small d-flex justify-content-between align-items-center">
-                <span>&copy; <?= date('Y') ?> Nature's Touch Connect &bull; Portal</span>
-                <span class="d-none d-sm-inline">Batangas, Philippines</span>
+            <footer class="app-staff-footer py-2 px-4 border-top small d-flex justify-content-between align-items-center">
+                <span>&copy; <?= date('Y') ?> Nature's Touch Connect &bull; Botanical Hospitality Suite</span>
+                <span class="d-none d-sm-inline">Nasugbu, Batangas &bull; Sip Happy, Live Fresh</span>
             </footer>
         </div> <!-- End app-main-content -->
     </div> <!-- End app-layout -->
@@ -37,26 +37,26 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
             <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
                 <div class="modal-header bg-garden text-white py-3 px-4">
                     <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-person-circle fs-4"></i>
+                        <i class="bi bi-person-circle fs-4 text-nt-gold"></i>
                         <h5 class="modal-title fw-bold mb-0" id="userProfileModalLabel">User Profile &amp; Security</h5>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body p-4">
+                <div class="modal-body p-4 bg-warm-surface">
                     <!-- Profile Header Summary Card -->
-                    <div class="d-flex align-items-center gap-3 p-3 rounded-3 bg-light border mb-4">
-                        <div class="modal-profile-avatar" id="modalProfileAvatar" style="width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #2D5A27 0%, #1B3817 100%); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: bold; border: 3px solid #87A96B; flex-shrink: 0;">
+                    <div class="d-flex align-items-center gap-3 p-3 rounded-3 profile-summary-card mb-4">
+                        <div class="modal-profile-avatar modal-profile-avatar-lg" id="modalProfileAvatar">
                             <?= sanitize($modalInitials) ?>
                         </div>
                         <div class="overflow-hidden">
                             <h5 class="mb-0 fw-bold text-nt-dark text-truncate" id="modalDisplayFullName"><?= sanitize($modalUserFull) ?></h5>
-                            <div class="text-muted small">@<?= sanitize($modalUserLogin) ?> &bull; <span class="badge bg-nt-primary"><?= sanitize($modalRoleLabel) ?></span></div>
-                            <div class="text-muted mt-1" style="font-size: 0.75rem;">Account: <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Active</span> &bull; Timezone: <strong>Asia/Manila (PST)</strong></div>
+                            <div class="text-nt-muted small">@<?= sanitize($modalUserLogin) ?> &bull; <span class="badge bg-nt-primary rounded-pill"><?= sanitize($modalRoleLabel) ?></span></div>
+                            <div class="text-nt-muted mt-1 profile-meta-note">Account: <span class="text-nt-primary fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Active</span> &bull; Timezone: <strong>Asia/Manila (PST)</strong></div>
                         </div>
                     </div>
 
                     <!-- Pills: Edit Name vs Change Password -->
-                    <ul class="nav nav-pills nav-fill mb-3" id="profileModalTabs" role="tablist">
+                    <ul class="nav nav-pills nav-fill nt-segmented-pills mb-3" id="profileModalTabs" role="tablist">
                         <li class="nav-item">
                             <button class="nav-link active btn-sm" id="tab-profile-name" data-bs-toggle="pill" data-bs-target="#pane-profile-name" type="button"><i class="bi bi-person-fill me-1"></i>Display Name</button>
                         </li>
@@ -72,12 +72,12 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
                                 <input type="hidden" name="csrf_token" value="<?= sanitize($modalCsrf) ?>">
                                 <input type="hidden" name="action" value="update_name">
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-nt-dark">System Username</label>
-                                    <input type="text" class="form-control form-control-sm bg-light" value="@<?= sanitize($modalUserLogin) ?>" readonly disabled>
+                                    <label class="form-label small fw-semibold text-nt-dark" for="profileSystemUsername">System Username</label>
+                                    <input type="text" class="form-control form-control-sm bg-parchment" id="profileSystemUsername" value="@<?= sanitize($modalUserLogin) ?>" readonly disabled>
                                     <div class="form-text small">Usernames are system-assigned identifiers.</div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-nt-dark">Full / Display Name</label>
+                                    <label class="form-label small fw-semibold text-nt-dark" for="profileFullNameInput">Full / Display Name</label>
                                     <input type="text" class="form-control" name="full_name" id="profileFullNameInput" value="<?= sanitize($modalUserFull) ?>" required maxlength="100" placeholder="e.g. Maria Santos">
                                 </div>
                                 <button type="submit" class="btn btn-garden w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" id="btnSaveProfileName">
@@ -92,24 +92,24 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
                                 <input type="hidden" name="csrf_token" value="<?= sanitize($modalCsrf) ?>">
                                 <input type="hidden" name="action" value="change_password">
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-nt-dark">Current Password</label>
+                                    <label class="form-label small fw-semibold text-nt-dark" for="currentPasswordInput">Current Password</label>
                                     <div class="input-group">
                                         <input type="password" class="form-control" name="current_password" id="currentPasswordInput" required autocomplete="current-password" placeholder="Enter current password">
-                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassView('currentPasswordInput', this)"><i class="bi bi-eye"></i></button>
+                                        <button class="btn btn-outline-garden-dark" type="button" onclick="togglePassView('currentPasswordInput', this)" aria-label="Show or hide current password"><i class="bi bi-eye"></i></button>
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-nt-dark">New Password <span class="text-muted">(Min 8 chars)</span></label>
+                                    <label class="form-label small fw-semibold text-nt-dark" for="newPasswordInput">New Password <span class="text-nt-muted">(Min 8 chars)</span></label>
                                     <div class="input-group">
                                         <input type="password" class="form-control" name="new_password" id="newPasswordInput" required minlength="8" autocomplete="new-password" placeholder="New secure password">
-                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassView('newPasswordInput', this)"><i class="bi bi-eye"></i></button>
+                                        <button class="btn btn-outline-garden-dark" type="button" onclick="togglePassView('newPasswordInput', this)" aria-label="Show or hide new password"><i class="bi bi-eye"></i></button>
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-nt-dark">Confirm New Password</label>
+                                    <label class="form-label small fw-semibold text-nt-dark" for="confirmPasswordInput">Confirm New Password</label>
                                     <div class="input-group">
                                         <input type="password" class="form-control" name="confirm_password" id="confirmPasswordInput" required minlength="8" autocomplete="new-password" placeholder="Re-type new password">
-                                        <button class="btn btn-outline-secondary" type="button" onclick="togglePassView('confirmPasswordInput', this)"><i class="bi bi-eye"></i></button>
+                                        <button class="btn btn-outline-garden-dark" type="button" onclick="togglePassView('confirmPasswordInput', this)" aria-label="Show or hide confirmation password"><i class="bi bi-eye"></i></button>
                                     </div>
                                 </div>
                                 <button type="submit" class="btn btn-garden w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2" id="btnSavePassword">
@@ -128,74 +128,141 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
         <div class="container">
             <div class="row gy-4">
                 <div class="col-lg-4 col-md-6">
-                    <h5 class="footer-brand mb-3 d-flex align-items-center">
-                        <img src="<?= sanitize($basePath) ?>/assets/images/logo.png" alt="Nature's Touch" width="38" height="38" class="rounded-circle me-2 border border-white shadow-xs" style="width: 38px !important; height: 38px !important; max-width: 38px !important; max-height: 38px !important; object-fit: cover !important; background: #ffffff;">
-                        Nature's Touch Connect
+                    <h5 class="footer-brand mb-3 d-flex align-items-center gap-2">
+                        <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="42" height="42" class="nt-logo-footer">
+                        <span>Nature's Touch Connect</span>
                     </h5>
-                    <p class="opacity-75">
+                    <p class="footer-tagline-badge mb-2"><i class="bi bi-flower1 me-1 text-nt-gold"></i> Sip Happy, Live Fresh</p>
+                    <p class="footer-lead mb-0">
                         Experience the perfect blend of botanical beauty, cozy evening fairy lights, and comforting food in Nasugbu, Batangas. We bring nature's best flavors right to your table.
                     </p>
                     <div class="footer-social d-flex gap-2 mt-4">
-                        <a href="https://www.facebook.com/profile.php?id=61582187043280" target="_blank" rel="noopener noreferrer" title="Facebook Page"><i class="bi bi-facebook"></i></a>
-                        <a href="https://www.facebook.com/profile.php?id=61582187043280" target="_blank" rel="noopener noreferrer" title="Messenger Inquiries"><i class="bi bi-messenger"></i></a>
+                        <a href="https://www.facebook.com/profile.php?id=61582187043280" target="_blank" rel="noopener noreferrer" title="Facebook Page" aria-label="Facebook Page"><i class="bi bi-facebook"></i></a>
+                        <a href="https://www.facebook.com/profile.php?id=61582187043280" target="_blank" rel="noopener noreferrer" title="Messenger Inquiries" aria-label="Messenger Inquiries"><i class="bi bi-messenger"></i></a>
                     </div>
                 </div>
-                
-                <div class="col-lg-4 col-md-6">
-                    <h5 class="fw-bold mb-3">Quick Links</h5>
-                    <ul class="list-unstyled">
+
+                <div class="col-lg-3 col-md-6 offset-lg-1">
+                    <h5 class="footer-heading mb-3">Quick Links</h5>
+                    <ul class="list-unstyled footer-links">
                         <li class="mb-2"><a href="<?= sanitize($basePath) ?>/public/index.php">Home</a></li>
-                        <li class="mb-2"><a href="<?= sanitize($basePath) ?>/public/menu.php">Menu</a></li>
-                        <li class="mb-2"><a href="https://maps.app.goo.gl/jH3Pdoeqf9HLFVG47" target="_blank" rel="noopener noreferrer"><i class="bi bi-geo-alt me-1"></i>Find Us on Maps</a></li>
+                        <li class="mb-2"><a href="<?= sanitize($basePath) ?>/public/menu.php">Live Garden Menu</a></li>
+                        <li class="mb-2"><a href="https://maps.app.goo.gl/h3WZH6LSZoMMhqSTA" target="_blank" rel="noopener noreferrer"><i class="bi bi-geo-alt me-1"></i>Find Us on Maps</a></li>
                         <li class="mb-2"><a href="https://www.facebook.com/profile.php?id=61582187043280" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>Official Facebook</a></li>
                     </ul>
                 </div>
-                
+
                 <div class="col-lg-4 col-md-12">
-                    <h5 class="fw-bold mb-3">Visit Us in Nasugbu</h5>
-                    <ul class="list-unstyled opacity-75">
+                    <h5 class="footer-heading mb-3">Visit Us in Nasugbu</h5>
+                    <ul class="list-unstyled footer-contact-list">
                         <li class="mb-2 d-flex align-items-start">
-                            <i class="bi bi-geo-alt-fill me-3 mt-1 text-nt-secondary"></i>
-                            <a href="https://maps.app.goo.gl/jH3Pdoeqf9HLFVG47" target="_blank" rel="noopener noreferrer" class="text-white text-decoration-none">
+                            <i class="bi bi-geo-alt-fill me-3 mt-1 text-nt-gold"></i>
+                            <a href="https://maps.app.goo.gl/h3WZH6LSZoMMhqSTA" target="_blank" rel="noopener noreferrer">
                                 Camalig St., Sitio Camatchilihan<br>Brgy. Bilaran, Nasugbu, Batangas
                             </a>
                         </li>
                         <li class="mb-2 d-flex align-items-center">
-                            <i class="bi bi-clock-fill me-3 text-nt-secondary"></i>
+                            <i class="bi bi-clock-fill me-3 text-nt-gold"></i>
                             <span>Daily: 10:00 AM &ndash; 10:00 PM</span>
                         </li>
                         <li class="mb-2 d-flex align-items-center">
-                            <i class="bi bi-telephone-fill me-3 text-nt-secondary"></i>
-                            <a href="tel:09266683360" class="text-white text-decoration-none"><strong>0926 668 3360</strong> (Delivery &amp; Call)</a>
+                            <i class="bi bi-telephone-fill me-3 text-nt-gold"></i>
+                            <a href="tel:09266683360" class="tabular-nums"><strong>0926 668 3360</strong> (Delivery &amp; Call)</a>
                         </li>
                         <li class="mb-2 d-flex align-items-center">
-                            <i class="bi bi-truck me-3 text-nt-secondary"></i>
-                            <span>Free Delivery in Bilaran &bull; Free Shuttle (6-10 PM)</span>
+                            <i class="bi bi-truck me-3 text-nt-gold"></i>
+                            <span>Free Delivery in Bilaran &bull; Free Shuttle (6&ndash;10 PM)</span>
                         </li>
                         <li class="mb-2 d-flex align-items-center">
-                            <i class="bi bi-facebook me-3 text-nt-secondary"></i>
+                            <i class="bi bi-facebook me-3 text-nt-gold"></i>
                             <span>Facebook Messenger Orders &amp; Inquiries</span>
                         </li>
                     </ul>
                 </div>
             </div>
-            
+
             <div class="footer-bottom">
-                <div class="row">
+                <div class="row align-items-center gy-2">
                     <div class="col-md-6 text-center text-md-start">
-                        <small>&copy; <?= date('Y') ?> Nature's Touch Connect. All rights reserved.</small>
+                        <small>&copy; <?= date('Y') ?> Nature's Touch Garden Food &amp; Cafe. All rights reserved.</small>
+                    </div>
+                    <div class="col-md-6 text-center text-md-end">
+                        <small>Nasugbu, Batangas &bull; Crafted with Botanical Warmth</small>
                     </div>
                 </div>
             </div>
         </div>
     </footer>
+
+    <!-- Floating Back-to-Top Button (Public Pages) -->
+    <button type="button" id="ntBackToTop" class="nt-back-to-top" aria-label="Back to top" title="Back to top">
+        <i class="bi bi-arrow-up"></i>
+    </button>
+
+    <!-- Scroll Progress Bar + Public Motion Controller -->
+    <div class="nt-scroll-progress" id="ntScrollProgress" aria-hidden="true"></div>
+    <script>
+    (function() {
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!prefersReduced) {
+            document.documentElement.classList.add('nt-anim-ready');
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const navbar = document.querySelector('.navbar-garden');
+            const progressBar = document.getElementById('ntScrollProgress');
+            const backToTop = document.getElementById('ntBackToTop');
+
+            function onScroll() {
+                const y = window.scrollY || document.documentElement.scrollTop || 0;
+                if (navbar) {
+                    navbar.classList.toggle('navbar-scrolled', y > 24);
+                }
+                if (backToTop) {
+                    backToTop.classList.toggle('show', y > 420);
+                }
+                if (progressBar) {
+                    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                    const pct = docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+                    progressBar.style.width = pct.toFixed(1) + '%';
+                }
+            }
+
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
+
+            if (backToTop) {
+                backToTop.addEventListener('click', function() {
+                    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+                });
+            }
+
+            // IntersectionObserver staggered scroll reveals
+            const revealEls = document.querySelectorAll('.nt-reveal, .nt-reveal-scale');
+            if (!prefersReduced && 'IntersectionObserver' in window && revealEls.length > 0) {
+                const observer = new IntersectionObserver((entries, obs) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            obs.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.1, rootMargin: '0px 0px -36px 0px' });
+
+                revealEls.forEach(el => observer.observe(el));
+            } else {
+                revealEls.forEach(el => el.classList.add('is-visible'));
+            }
+        });
+    })();
+    </script>
 <?php endif; ?>
 
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <!-- SweetAlert2 JS -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    
+
     <!-- Sidebar Toggle Script for Staff Portal -->
     <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -404,7 +471,7 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
         });
     });
     </script>
-    
+
     <?php if (isset($extraScripts)) echo $extraScripts; ?>
 </body>
 </html>

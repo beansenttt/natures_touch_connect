@@ -7,14 +7,17 @@ require_once __DIR__ . '/../config/rate_limiter.php';
 sendSecurityHeaders();
 initSession();
 
-// Redirect if already logged in (unless switching accounts or handling error)
-if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true && !isset($_GET['error']) && !isset($_GET['switch'])) {
-    if ($_SESSION['role'] === 'admin') {
-        header("Location: " . getBasePath() . "/admin/dashboard.php");
-        exit;
-    } else {
-        header("Location: " . getBasePath() . "/pos/terminal.php");
-        exit;
+// Redirect if already logged in (verifying live DB status & role first)
+if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
+    $liveSessionUser = syncAuthenticatedUser();
+    if ($liveSessionUser !== null && !isset($_GET['error']) && !isset($_GET['switch'])) {
+        if ($liveSessionUser['role'] === 'admin') {
+            header("Location: " . getBasePath() . "/admin/dashboard.php");
+            exit;
+        } else {
+            header("Location: " . getBasePath() . "/pos/terminal.php");
+            exit;
+        }
     }
 }
 
@@ -111,131 +114,119 @@ if (isLoginLockedOut()) {
 $pageTitle = 'Staff Login - Nature\'s Touch';
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<style>
-    body {
-        background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect width="100%" height="100%" fill="%23FAF8F5"/><circle cx="10%" cy="90%" r="20%" fill="%2387A96B" opacity="0.2"/><circle cx="90%" cy="10%" r="30%" fill="%232D5A27" opacity="0.1"/></svg>') no-repeat center center fixed;
-        background-size: cover;
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .login-container {
-        width: 100%;
-        max-width: 450px;
-        padding: 15px;
-    }
-    .login-card {
-        background: var(--nt-white);
-        border: none;
-        border-radius: 16px;
-        box-shadow: 0 10px 30px rgba(45, 90, 39, 0.1);
-        padding: 40px;
-        text-align: center;
-    }
-    .login-card .bi-leaf {
-        font-size: 3rem;
-        color: var(--nt-primary);
-        margin-bottom: 15px;
-        display: inline-block;
-    }
-    .login-card h2 {
-        color: var(--nt-dark);
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        font-weight: 700;
-        margin-bottom: 5px;
-    }
-    .login-logo-img {
-        width: 90px;
-        height: 90px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 3px solid var(--nt-secondary);
-        box-shadow: 0 6px 18px rgba(45, 90, 39, 0.2);
-        background: #ffffff;
-    }
-    .login-card p {
-        color: var(--nt-slate);
-        margin-bottom: 25px;
-        font-size: 0.9rem;
-    }
-    .input-group-text {
-        background: transparent;
-        border-right: none;
-        color: var(--nt-secondary);
-    }
-    .form-control {
-        border-left: none;
-    }
-    .form-control:focus {
-        box-shadow: none;
-        border-color: #dee2e6;
-    }
-    .input-group:focus-within {
-        box-shadow: 0 0 0 0.25rem rgba(45, 90, 39, 0.25);
-        border-radius: 0.375rem;
-    }
-    .btn-garden {
-        background-color: var(--nt-primary);
-        color: white;
-        border: none;
-        padding: 12px;
-        font-weight: 600;
-        border-radius: 8px;
-        transition: background-color 0.3s;
-    }
-    .btn-garden:hover {
-        background-color: var(--nt-dark);
-        color: white;
-    }
-</style>
 
-<div class="login-container">
-    <div class="login-card">
-        <img src="<?= sanitize($basePath) ?>/assets/images/logo.png" alt="Nature's Touch" width="90" height="90" class="login-logo-img mb-3" style="width: 90px !important; height: 90px !important; max-width: 90px !important; max-height: 90px !important; border-radius: 50% !important; object-fit: cover !important;">
-        <h2>Staff Portal</h2>
-        <p>Nature's Touch Garden Food &amp; Cafe</p>
-
-        <?php if (!empty($_SESSION['logged_in'])): ?>
-            <div class="alert alert-info py-2 small mb-3 text-start">
-                <i class="bi bi-info-circle me-1"></i> Currently signed in as <strong><?= sanitize($_SESSION['username'] ?? '') ?></strong> (<?= sanitize($_SESSION['role'] ?? '') ?>).
-                <div class="mt-1">
-                    <a href="<?= sanitize($basePath) ?>/auth/logout.php" class="btn btn-sm btn-outline-danger py-0 px-2">Sign Out</a>
-                    <span class="text-muted ms-1">or log in below to switch</span>
+<main class="login-page">
+    <!-- Left Botanical Brand Showcase (Desktop) -->
+    <section class="login-left-panel d-none d-lg-flex" aria-label="Nature's Touch Brand Showcase">
+        <div class="login-left-inner">
+            <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch Garden Food &amp; Cafe Logo" width="92" height="92" class="nt-logo-login mb-4">
+            <h2>Nature's Touch</h2>
+            <div class="login-left-motto">&ldquo;Sip Happy, Live Fresh&rdquo;</div>
+            <p class="mb-0">
+                Hospitality Point of Sale &amp; Operations Suite for <strong>Nature's Touch Garden Food &amp; Cafe</strong> in Nasugbu, Batangas.
+            </p>
+            <div class="login-highlights">
+                <div class="login-highlight-chip">
+                    <i class="bi bi-calculator-fill"></i>
+                    <strong class="d-block">Fast POS Register</strong>
+                    <span class="opacity-75">Cash, GCash &amp; thermal print</span>
+                </div>
+                <div class="login-highlight-chip">
+                    <i class="bi bi-journal-bookmark-fill"></i>
+                    <strong class="d-block">Live Menu Sync</strong>
+                    <span class="opacity-75">Instant public availability</span>
+                </div>
+                <div class="login-highlight-chip">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    <strong class="d-block">Sales Insights</strong>
+                    <span class="opacity-75">30-day revenue &amp; receipts</span>
+                </div>
+                <div class="login-highlight-chip">
+                    <i class="bi bi-shield-check"></i>
+                    <strong class="d-block">Audit Protected</strong>
+                    <span class="opacity-75">Role-based staff security</span>
                 </div>
             </div>
-        <?php endif; ?>
+        </div>
+    </section>
 
-        <form action="<?= sanitize($basePath) ?>/auth/login.php" method="POST">
-            <?= csrfInputField() ?>
-            
-            <div class="input-group mb-3">
-                <span class="input-group-text"><i class="bi bi-person"></i></span>
-                <input type="text" class="form-control" name="username" placeholder="Username (e.g. admin)" required autofocus>
-            </div>
-            
-            <div class="input-group mb-3">
-                <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                <input type="password" class="form-control" name="password" placeholder="Password" required>
-            </div>
-            
-            <button type="submit" class="btn btn-garden w-100 mb-3">Sign In</button>
-
-            <div class="p-2 mb-3 rounded bg-light border text-start small text-muted">
-                <div class="fw-bold text-dark mb-1"><i class="bi bi-key-fill text-nt-primary me-1"></i>Staff Credentials:</div>
-                <div>&bull; <strong>Admin:</strong> <code>admin</code> &bull; Pass: <code>admin123</code></div>
-                <div>&bull; <strong>Cashier:</strong> <code>cashier1</code> &bull; Pass: <code>cashier123</code></div>
+    <!-- Right Sign-In Form Panel -->
+    <section class="login-right-panel">
+        <div class="login-card">
+            <div class="login-mobile-strip d-lg-none" aria-hidden="true"></div>
+            <div class="d-flex flex-column align-items-center text-center mb-4">
+                <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="76" height="76" class="nt-logo-login d-lg-none mb-3">
+                <span class="badge nt-badge-sage rounded-pill text-uppercase letter-spacing-1 mb-2" style="font-size: 0.68rem;">Staff Access</span>
+                <h1 class="h2 mb-1">Staff Portal</h1>
+                <p class="login-sub mb-0">Nature's Touch Garden Food &amp; Cafe</p>
             </div>
 
-            <a href="<?= sanitize($basePath) ?>/public/index.php" class="text-decoration-none" style="color: var(--nt-secondary);">
-                <i class="bi bi-arrow-left"></i> Back to Home
-            </a>
-        </form>
-    </div>
-</div>
+            <?php if (!empty($_SESSION['logged_in'])): ?>
+                <div class="alert alert-info py-2 px-3 small mb-3 rounded-3">
+                    <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                        <span><i class="bi bi-info-circle me-1"></i> Signed in as <strong><?= sanitize($_SESSION['username'] ?? '') ?></strong> (<?= sanitize($_SESSION['role'] ?? '') ?>)</span>
+                        <a href="<?= sanitize($basePath) ?>/auth/logout.php" class="btn btn-sm btn-outline-danger py-0 px-2">Sign Out</a>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size: 0.76rem;">Or sign in below to switch accounts.</div>
+                </div>
+            <?php endif; ?>
+
+            <form action="<?= sanitize($basePath) ?>/auth/login.php" method="POST">
+                <?= csrfInputField() ?>
+
+                <div class="mb-3">
+                    <label for="loginUsername" class="form-label">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="loginUsername" name="username" placeholder="Enter staff username" autocomplete="username" required autofocus>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="loginPassword" class="form-label">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="loginPassword" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                        <button type="button" class="btn btn-outline-garden-dark" id="toggleLoginPass" aria-label="Show or hide password" title="Show / Hide Password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-garden w-100 py-2 mb-3">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                </button>
+
+                <div class="text-center pt-1">
+                    <a href="<?= sanitize($basePath) ?>/public/index.php" class="text-decoration-none small fw-semibold text-nt-secondary">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Home
+                    </a>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('toggleLoginPass');
+    const passInput = document.getElementById('loginPassword');
+    if (toggleBtn && passInput) {
+        toggleBtn.addEventListener('click', function() {
+            const icon = this.querySelector('i');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                if (icon) icon.className = 'bi bi-eye-slash';
+            } else {
+                passInput.type = 'password';
+                if (icon) icon.className = 'bi bi-eye';
+            }
+        });
+    }
+});
+</script>
 <?php if ($error): ?>
 <script>
     Swal.fire({

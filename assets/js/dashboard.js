@@ -1,39 +1,97 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // 1. REVENUE TREND CHART (line chart)
+    const chartFontFamily = "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif";
+    const chartMonoFont = "'JetBrains Mono', ui-monospace, monospace";
+
+    // 0. SMOOTH KPI COUNT-UP ANIMATION (Progressive, respects reduced-motion)
+    const prefersReduced = (typeof window !== 'undefined' && window.matchMedia)
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : true;
+    if (!prefersReduced && typeof requestAnimationFrame === 'function' && typeof document.querySelectorAll === 'function') {
+        const counters = document.querySelectorAll('[data-countup]');
+        counters.forEach(el => {
+            const target = parseFloat(el.getAttribute('data-countup') || '0');
+            if (!target || target <= 0) return;
+            const prefix = el.getAttribute('data-prefix') || '';
+            const decimals = parseInt(el.getAttribute('data-decimals') || '0', 10);
+            const duration = 680;
+            const start = performance.now();
+
+            function step(now) {
+                const progress = Math.min(1, (now - start) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const current = target * eased;
+                el.textContent = prefix + current.toLocaleString('en-PH', {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                });
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                }
+            }
+            requestAnimationFrame(step);
+        });
+    }
+
+    // 1. REVENUE TREND CHART (Smart Bar for sparse <= 3 days, Smooth Area Line for 4+ days)
     const revenueCanvas = document.getElementById('revenueChart');
-    if (revenueCanvas && DASHBOARD_DATA) {
+    if (revenueCanvas && DASHBOARD_DATA && typeof Chart !== 'undefined') {
         const ctx = revenueCanvas.getContext('2d');
-        
-        // Create gradient
-        const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-        gradient.addColorStop(0, 'rgba(45, 90, 39, 0.3)');
-        gradient.addColorStop(1, 'rgba(45, 90, 39, 0)');
-        
+        const pointCount = Array.isArray(DASHBOARD_DATA.salesDates) ? DASHBOARD_DATA.salesDates.length : 0;
+        const useBarMode = pointCount > 0 && pointCount <= 3;
+
+        const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, useBarMode ? 'rgba(27, 67, 50, 0.92)' : 'rgba(27, 67, 50, 0.26)');
+        gradient.addColorStop(0.7, useBarMode ? 'rgba(45, 90, 39, 0.78)' : 'rgba(127, 160, 101, 0.09)');
+        gradient.addColorStop(1, useBarMode ? 'rgba(127, 160, 101, 0.55)' : 'rgba(247, 244, 236, 0)');
+
         new Chart(ctx, {
-            type: 'line',
+            type: useBarMode ? 'bar' : 'line',
             data: {
-                labels: DASHBOARD_DATA.salesDates,
+                labels: pointCount > 0 ? DASHBOARD_DATA.salesDates : ['No Sales Yet'],
                 datasets: [{
                     label: 'Daily Revenue',
-                    data: DASHBOARD_DATA.salesTotals,
-                    borderColor: '#2D5A27',
+                    data: pointCount > 0 ? DASHBOARD_DATA.salesTotals : [0],
+                    borderColor: '#1B4332',
                     backgroundColor: gradient,
-                    borderWidth: 2,
-                    pointBackgroundColor: '#2D5A27',
+                    borderWidth: useBarMode ? 0 : 2.5,
+                    borderRadius: useBarMode ? 10 : 0,
+                    maxBarThickness: 48,
+                    pointBackgroundColor: '#FFFDF9',
+                    pointBorderColor: '#1B4332',
+                    pointBorderWidth: 2,
                     pointRadius: 4,
-                    pointHoverRadius: 6,
-                    fill: true,
-                    tension: 0.4
+                    pointHoverRadius: 6.5,
+                    pointHoverBackgroundColor: '#D49A4A',
+                    pointHoverBorderColor: '#0F291E',
+                    fill: !useBarMode,
+                    tension: 0.38
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                animation: {
+                    duration: prefersReduced ? 0 : 750,
+                    easing: 'easeOutQuart'
+                },
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
                 plugins: {
                     legend: {
                         display: false
                     },
                     tooltip: {
+                        backgroundColor: '#0F291E',
+                        titleColor: '#FCE9C8',
+                        bodyColor: '#FFFDF9',
+                        borderColor: 'rgba(212, 154, 74, 0.45)',
+                        borderWidth: 1,
+                        padding: 12,
+                        cornerRadius: 10,
+                        titleFont: { family: chartFontFamily, weight: '600', size: 12 },
+                        bodyFont: { family: chartMonoFont, weight: '600', size: 12 },
                         callbacks: {
                             label: function(context) {
                                 let label = context.dataset.label || '';
@@ -52,16 +110,30 @@ document.addEventListener('DOMContentLoaded', function() {
                     x: {
                         grid: {
                             display: false
+                        },
+                        border: {
+                            color: '#E5DFD3'
+                        },
+                        ticks: {
+                            color: '#5A655C',
+                            font: { family: chartFontFamily, size: 11, weight: '600' }
                         }
                     },
                     y: {
                         beginAtZero: true,
+                        border: {
+                            display: false
+                        },
                         grid: {
-                            color: '#E2E8F0'
+                            color: '#ECE7DC',
+                            tickLength: 0
                         },
                         ticks: {
+                            color: '#5A655C',
+                            padding: 8,
+                            font: { family: chartMonoFont, size: 11 },
                             callback: function(value) {
-                                return '₱' + value;
+                                return '₱' + Number(value).toLocaleString('en-PH');
                             }
                         }
                     }
@@ -70,11 +142,11 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 2. PAYMENT METHOD CHART (doughnut chart)
+    // 2. PAYMENT METHOD CHART (Evergreen vs Warm Gold Doughnut)
     const paymentCanvas = document.getElementById('paymentChart');
-    if (paymentCanvas && DASHBOARD_DATA) {
+    if (paymentCanvas && DASHBOARD_DATA && typeof Chart !== 'undefined') {
         const pCtx = paymentCanvas.getContext('2d');
-        
+
         new Chart(pCtx, {
             type: 'doughnut',
             data: {
@@ -84,24 +156,42 @@ document.addEventListener('DOMContentLoaded', function() {
                         DASHBOARD_DATA.paymentMethods.cash || 0,
                         DASHBOARD_DATA.paymentMethods.gcash || 0
                     ],
-                    backgroundColor: ['#2D5A27', '#87A96B'],
-                    borderWidth: 0,
-                    hoverOffset: 4
+                    backgroundColor: ['#1B4332', '#D49A4A'],
+                    hoverBackgroundColor: ['#0F291E', '#B4690E'],
+                    borderColor: '#FFFFFF',
+                    borderWidth: 3,
+                    hoverOffset: 6
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '70%',
+                cutout: '72%',
+                animation: {
+                    duration: prefersReduced ? 0 : 800,
+                    easing: 'easeOutQuart'
+                },
                 plugins: {
                     legend: {
                         position: 'bottom',
                         labels: {
-                            padding: 20,
-                            usePointStyle: true
+                            padding: 16,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            color: '#1F2620',
+                            font: { family: chartFontFamily, size: 12, weight: '600' }
                         }
                     },
                     tooltip: {
+                        backgroundColor: '#0F291E',
+                        titleColor: '#FCE9C8',
+                        bodyColor: '#FFFDF9',
+                        borderColor: 'rgba(212, 154, 74, 0.45)',
+                        borderWidth: 1,
+                        padding: 11,
+                        cornerRadius: 10,
+                        titleFont: { family: chartFontFamily, weight: '600', size: 12 },
+                        bodyFont: { family: chartMonoFont, weight: '600', size: 12 },
                         callbacks: {
                             label: function(context) {
                                 let label = context.label || '';
@@ -118,11 +208,89 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 3. TRANSACTION FILTER & SEARCH functionality (Unified)
+    // 3. TRANSACTION FILTER & SEARCH functionality (Unified + Full-History Server Search)
     const searchInput = document.getElementById('modalSearchOrders');
     const btnFilterDates = document.getElementById('btnFilterDates');
     const btnResetFilter = document.getElementById('btnResetFilter');
-    
+    let remoteOrderSearchTimer = null;
+
+    function escapeDashHtml(val) {
+        return String(val ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function renderRemoteTransactions(orders, totalCount) {
+        const tbody = document.getElementById('transactionsTableBody');
+        const countDisplay = document.getElementById('transactionCount');
+        if (!tbody) return;
+
+        if (!Array.isArray(orders) || orders.length === 0) {
+            tbody.innerHTML = '<tr id="noTransactionsRow"><td colspan="7" class="text-center py-4 text-nt-muted">No matching transactions found.</td></tr>';
+            if (countDisplay) countDisplay.textContent = 'Showing 0 transactions';
+            return;
+        }
+
+        tbody.innerHTML = orders.map(order => {
+            const d = new Date(order.created_at ? order.created_at.replace(' ', 'T') : Date.now());
+            const dateIso = isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const dateLabel = isNaN(d.getTime()) ? String(order.created_at) : d.toLocaleString('en-US', {
+                month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+            });
+            const method = String(order.payment_method || 'cash').toLowerCase();
+            const badgeCls = method === 'cash' ? 'nt-badge-success' : 'nt-badge-gold';
+            const searchTxt = `${order.order_ref} ${order.cashier_name}`.toLowerCase();
+            return `
+                <tr class="transaction-row" data-date="${escapeDashHtml(dateIso)}" data-search="${escapeDashHtml(searchTxt)}">
+                    <td class="fw-bold text-nt-dark font-monospace">${escapeDashHtml(order.order_ref)}</td>
+                    <td>${escapeDashHtml(order.cashier_name)}</td>
+                    <td class="font-monospace tabular-nums">₱${Number(order.subtotal || 0).toFixed(2)}</td>
+                    <td class="font-monospace tabular-nums">₱${Number(order.tax || 0).toFixed(2)}</td>
+                    <td class="fw-bold text-nt-primary font-monospace tabular-nums">₱${Number(order.total || 0).toFixed(2)}</td>
+                    <td><span class="badge rounded-pill ${badgeCls}">${escapeDashHtml(method.charAt(0).toUpperCase() + method.slice(1))}</span></td>
+                    <td class="text-nt-muted small font-monospace tabular-nums">${escapeDashHtml(dateLabel)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        if (countDisplay) {
+            const shown = orders.length;
+            const total = Number(totalCount || shown);
+            countDisplay.textContent = total > shown
+                ? `Showing ${shown} of ${total} matching transactions`
+                : `Showing ${total} transactions`;
+        }
+    }
+
+    function queryRemoteTransactions(term, startDate, endDate) {
+        if (typeof fetch !== 'function' || typeof DASHBOARD_DATA === 'undefined' || !DASHBOARD_DATA || typeof DASHBOARD_DATA.basePath !== 'string') {
+            return;
+        }
+        clearTimeout(remoteOrderSearchTimer);
+        remoteOrderSearchTimer = setTimeout(async () => {
+            try {
+                const params = new URLSearchParams({
+                    q: term || '',
+                    start_date: startDate || '',
+                    end_date: endDate || '',
+                    page: '1',
+                    per_page: '100'
+                });
+                const res = await fetch(`${DASHBOARD_DATA.basePath}/api/orders_search.php?${params.toString()}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data && data.success) {
+                    renderRemoteTransactions(data.orders || [], data.total_count || 0);
+                }
+            } catch (e) {}
+        }, 200);
+    }
+
     function filterTransactions(start, end) {
         const term = (searchInput ? searchInput.value : '').toLowerCase().trim();
         const startDate = (typeof start === 'string') ? start : (document.getElementById('filterStartDate')?.value || '');
@@ -130,12 +298,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const rows = document.querySelectorAll('.transaction-row');
         const noDataRow = document.getElementById('noTransactionsRow');
         let visibleCount = 0;
-        
+
         rows.forEach(row => {
             const rowDate = row.getAttribute('data-date') || '';
             const searchTxt = (row.getAttribute('data-search') || '').toLowerCase();
             let show = true;
-            
+
             if (term && !searchTxt.includes(term)) {
                 show = false;
             }
@@ -145,7 +313,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (endDate && rowDate > endDate) {
                 show = false;
             }
-            
+
             if (show) {
                 row.style.display = '';
                 visibleCount++;
@@ -153,15 +321,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 row.style.display = 'none';
             }
         });
-        
+
         if (noDataRow) {
             noDataRow.style.display = (visibleCount === 0 && rows.length > 0) ? '' : 'none';
         }
-        
+
         const countDisplay = document.getElementById('transactionCount');
         if (countDisplay) {
             countDisplay.textContent = `Showing ${visibleCount} transactions`;
         }
+
+        // Also query server-side full order history in live browser contexts
+        queryRemoteTransactions(term, startDate, endDate);
     }
 
     window.filterTransactions = filterTransactions;
@@ -179,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
             filterTransactions(startDate, endDate);
         });
     }
-    
+
     if (btnResetFilter) {
         btnResetFilter.addEventListener('click', function() {
             if (searchInput) searchInput.value = '';

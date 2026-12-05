@@ -43,17 +43,50 @@ try {
 
     $items = $stmt->fetchAll();
 
-    $safeItems = array_map(function($item) {
+    // Load active size variants grouped by menu_item_id
+    $variantsByItem = [];
+    try {
+        $vStmt = $pdo->query("
+            SELECT id, menu_item_id, size_label, price, is_default, sort_order
+            FROM menu_item_variants
+            WHERE is_active = 1
+            ORDER BY sort_order ASC, id ASC
+        ");
+        foreach ($vStmt->fetchAll(PDO::FETCH_ASSOC) as $v) {
+            $mid = (int)$v['menu_item_id'];
+            $variantsByItem[$mid][] = [
+                'id' => (int)$v['id'],
+                'size_label' => (string)$v['size_label'],
+                'price' => (float)$v['price'],
+                'is_default' => (int)$v['is_default'],
+                'sort_order' => (int)$v['sort_order'],
+            ];
+        }
+    } catch (\Throwable $ve) {
+        // Table may not exist before migrations run; degrade gracefully
+        $variantsByItem = [];
+    }
+
+    $safeItems = array_map(function($item) use ($variantsByItem) {
+        $itemId = (int)$item['id'];
+        $variants = $variantsByItem[$itemId] ?? [];
+        $rawName = (string)$item['name'];
+        $baseName = !empty($variants)
+            ? trim((string)preg_replace('/\s*\((Regular|Medium|Large|B1T1)\)\s*$/i', '', $rawName))
+            : $rawName;
+
         return [
-            'id' => (int)$item['id'],
+            'id' => $itemId,
             'category_id' => (int)$item['category_id'],
-            'name' => (string)$item['name'],
+            'name' => $rawName,
+            'base_name' => $baseName,
             'description' => (string)($item['description'] ?? ''),
             'price' => (float)$item['price'],
             'is_available' => (int)$item['is_available'],
             'is_deleted' => (int)$item['is_deleted'],
             'image_url' => $item['image_url'] ? (string)$item['image_url'] : null,
             'category_name' => (string)$item['category_name'],
+            'variants' => $variants,
             'created_at' => (string)($item['created_at'] ?? ''),
             'updated_at' => (string)($item['updated_at'] ?? '')
         ];

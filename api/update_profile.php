@@ -12,21 +12,9 @@ initSession();
 // Rate limiting: 25 attempts per minute per IP
 checkRateLimit('api_update_profile', 25, 60);
 
-// Authentication requirement
-if (empty($_SESSION['logged_in']) || empty($_SESSION['user_id'])) {
-    http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Unauthorized access. Please log in again.']);
-    exit;
-}
-
-$userId = (int)$_SESSION['user_id'];
-if (!isUserActive($userId)) {
-    session_unset();
-    session_destroy();
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Account deactivated.']);
-    exit;
-}
+// Authentication requirement (live DB role & active check)
+$liveUser = requireApiAuth(['admin', 'cashier']);
+$userId = (int)$liveUser['id'];
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);

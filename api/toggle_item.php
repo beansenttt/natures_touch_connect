@@ -17,20 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-if (!isset($_SESSION['logged_in']) || !$_SESSION['logged_in'] || empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Unauthorized access.']);
-    exit;
-}
-
-$userId = (int)$_SESSION['user_id'];
-if (!isUserActive($userId)) {
-    session_unset();
-    session_destroy();
-    http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Account deactivated.']);
-    exit;
-}
+$liveUser = requireApiAuth('admin');
+$userId = (int)$liveUser['id'];
 
 $csrfToken = $_POST['csrf_token'] ?? '';
 if (!validateCsrfToken($csrfToken)) {

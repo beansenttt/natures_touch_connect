@@ -94,13 +94,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errorMsg = "Invalid security token. Please try again.";
     } else {
         $action = $_POST['action'] ?? '';
-        
+
         if ($action === 'add') {
             $title = trim($_POST['title'] ?? '');
             $badge = trim($_POST['badge_text'] ?? 'Cafe Life');
             $description = trim($_POST['description'] ?? '');
             $sortOrder = (int)($_POST['sort_order'] ?? 0);
-            
+
             if ($title === '') {
                 $errorMsg = "Title is required.";
             } else {
@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $errorMsg = "Invalid image file. Please upload JPG, PNG, or WebP under 5MB.";
                     }
                 }
-                
+
                 if (!$errorMsg) {
                     $stmt = $db->prepare("INSERT INTO gallery_items (title, badge_text, description, image_url, sort_order) VALUES (?, ?, ?, ?, ?)");
                     if ($stmt->execute([$title, $badge, $description, $imageUrl, $sortOrder])) {
@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $description = trim($_POST['description'] ?? '');
             $sortOrder = (int)($_POST['sort_order'] ?? 0);
             $existingImageUrl = trim($_POST['existing_image_url'] ?? '');
-            
+
             if ($id <= 0 || $title === '') {
                 $errorMsg = "Invalid item details or title is required.";
             } else {
@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $errorMsg = "Invalid image file. Please upload JPG, PNG, or WebP under 5MB.";
                     }
                 }
-                
+
                 if (!$errorMsg) {
                     $stmt = $db->prepare("UPDATE gallery_items SET title = ?, badge_text = ?, description = ?, image_url = ?, sort_order = ? WHERE id = ?");
                     if ($stmt->execute([$title, $badge, $description, $imageUrl, $sortOrder, $id])) {
@@ -254,47 +254,44 @@ require_once __DIR__ . '/../includes/navbar.php';
 
 <div class="container-fluid px-0">
     <!-- Page Header Banner -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="admin-page-header admin-anim-1 d-flex flex-column flex-md-row justify-content-between align-items-md-center">
         <div>
-            <h2 class="h3 fw-bold text-nt-dark mb-1">
-                <i class="bi bi-images me-2 text-nt-primary"></i>Gallery &amp; Showcase Manager
-            </h2>
-            <p class="text-muted small mb-0">
-                Upload and replace photos for the <strong>"Life at Nature's Touch"</strong> showcase on the customer landing page.
+            <h2 class="mb-1">Gallery &amp; Showcase</h2>
+            <p class="text-nt-muted small mb-0">
+                <span class="admin-live-dot" aria-hidden="true"></span><?= count($galleryItems) ?> curated snapshot<?= count($galleryItems) === 1 ? '' : 's' ?> &bull; Live in &ldquo;Life at Nature's Touch&rdquo;
             </p>
         </div>
-        <div class="mt-3 mt-md-0 d-flex gap-2">
-            <a href="<?= sanitize($basePath) ?>/public/index.php#gallerySection" target="_blank" class="btn btn-outline-garden-dark btn-sm shadow-sm">
-                <i class="bi bi-box-arrow-up-right me-1"></i> View Live Gallery
+        <div class="mt-3 mt-md-0 d-grid d-sm-flex gap-2">
+            <a href="<?= sanitize($basePath) ?>/public/index.php#gallerySection" target="_blank" rel="noopener noreferrer" class="btn btn-outline-garden-dark btn-sm shadow-xs d-inline-flex align-items-center justify-content-center gap-1">
+                <i class="bi bi-box-arrow-up-right"></i><span>View Live Gallery</span>
             </a>
-            <button class="btn btn-garden btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addGalleryModal">
-                <i class="bi bi-plus-circle me-1"></i> Add New Snapshot
+            <button type="button" class="btn btn-garden btn-sm shadow-xs d-inline-flex align-items-center justify-content-center gap-1" data-bs-toggle="modal" data-bs-target="#addGalleryModal">
+                <i class="bi bi-plus-circle"></i><span>Add New Snapshot</span>
             </button>
         </div>
     </div>
 
     <!-- Gallery Management Grid -->
     <div class="row g-3">
-        <?php foreach ($galleryItems as $item): ?>
-            <div class="col-xl-4 col-md-6">
-                <div class="card card-garden h-100 shadow-sm border overflow-hidden">
-                    <!-- Photo Header Area -->
-                    <div class="position-relative bg-dark" style="height: 200px; overflow: hidden;">
+        <?php $gIdx = 0; foreach ($galleryItems as $item): $gIdx++; $animStep = min($gIdx, 6); ?>
+            <div class="col-xl-4 col-md-6 admin-anim-<?= $animStep ?>">
+                <div class="card card-garden gallery-admin-card h-100">
+                    <!-- 16:10 Photo Header Area -->
+                    <div class="gallery-admin-media">
                         <?php if (!empty($item['image_url'])): ?>
-                            <img src="<?= sanitize($basePath . $item['image_url']) ?>" alt="<?= sanitize($item['title']) ?>" 
-                                 class="w-100 h-100 object-fit-cover" style="transition: transform 0.3s ease;">
-                            <span class="badge bg-success position-absolute top-0 start-0 m-2 shadow-sm">
-                                <i class="bi bi-check-circle-fill me-1"></i>Photo Active
+                            <img src="<?= sanitize($basePath . $item['image_url']) ?>" alt="<?= sanitize($item['title']) ?>" loading="lazy" decoding="async">
+                            <span class="gallery-glass-badge position-absolute bottom-0 start-0 m-2">
+                                <i class="bi bi-check-circle-fill me-1 text-nt-gold"></i>Photo Active
                             </span>
                         <?php else: ?>
-                            <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white" 
-                                 style="background: linear-gradient(135deg, #1B3817 0%, #2D5A27 100%);">
-                                <i class="bi <?= sanitize($item['icon_class'] ?: 'bi-image') ?> fs-1 text-nt-secondary mb-2"></i>
-                                <span class="badge bg-white text-dark shadow-xs">No Photo Yet (Using Placeholder)</span>
+                            <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white"
+                                 style="background: linear-gradient(135deg, #0F291E 0%, #1B4332 100%);">
+                                <i class="bi <?= sanitize($item['icon_class'] ?: 'bi-image') ?> fs-1 text-nt-gold mb-2"></i>
+                                <span class="badge nt-badge-gold rounded-pill">No Photo Yet</span>
                             </div>
                         <?php endif; ?>
 
-                        <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-2">
+                        <span class="gallery-glass-badge position-absolute bottom-0 end-0 m-2 font-monospace">
                             Slot #<?= (int)$item['sort_order'] ?>
                         </span>
                     </div>
@@ -302,35 +299,35 @@ require_once __DIR__ . '/../includes/navbar.php';
                     <!-- Card Body Info -->
                     <div class="card-body p-3 d-flex flex-column justify-content-between">
                         <div>
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <h5 class="fw-bold text-nt-dark mb-0 fs-6"><?= sanitize($item['title']) ?></h5>
-                                <span class="badge bg-light text-nt-primary border text-nowrap ms-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <h5 class="font-heading fw-bold text-nt-dark mb-0 fs-6"><?= sanitize($item['title']) ?></h5>
+                                <span class="badge nt-badge-sage rounded-pill text-nowrap">
                                     <?= sanitize($item['badge_text']) ?>
                                 </span>
                             </div>
-                            <p class="text-muted small mb-3 text-truncate-2" style="min-height: 38px;">
+                            <p class="text-nt-muted small mb-3 text-truncate-2" style="min-height: 2.8em;">
                                 <?= sanitize($item['description'] ?: 'No description added yet.') ?>
                             </p>
                         </div>
 
                         <!-- Card Action Buttons -->
-                        <div class="d-flex gap-2 pt-2 border-top">
-                            <button type="button" class="btn btn-garden btn-sm flex-grow-1" 
+                        <div class="d-flex gap-2 pt-2 border-top" style="border-color: var(--nt-border-subtle) !important;">
+                            <button type="button" class="btn btn-garden btn-sm flex-grow-1"
                                     data-id="<?= (int)$item['id'] ?>"
                                     data-title="<?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?>"
                                     data-image="<?= sanitize($item['image_url'] ? $basePath . $item['image_url'] : '') ?>"
                                     onclick="handleReplacePhoto(this)">
                                 <i class="bi bi-camera-fill me-1"></i><?= !empty($item['image_url']) ? 'Replace Photo' : 'Upload Photo' ?>
                             </button>
-                            <button type="button" class="btn btn-outline-secondary btn-sm" 
+                            <button type="button" class="btn btn-outline-garden-dark btn-sm"
                                     data-item="<?= htmlspecialchars(json_encode($item), ENT_QUOTES, 'UTF-8') ?>"
-                                    onclick="handleOpenEdit(this)" title="Edit Details">
+                                    onclick="handleOpenEdit(this)" title="Edit Details" aria-label="Edit details">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button type="button" class="btn btn-outline-danger btn-sm" 
+                            <button type="button" class="btn btn-outline-danger btn-sm"
                                     data-id="<?= (int)$item['id'] ?>"
                                     data-title="<?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?>"
-                                    onclick="handleConfirmDelete(this)" title="Delete Item">
+                                    onclick="handleConfirmDelete(this)" title="Delete Item" aria-label="Delete item">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
@@ -346,10 +343,10 @@ require_once __DIR__ . '/../includes/navbar.php';
      ========================================================================= -->
 <div class="modal fade" id="replacePhotoModal" tabindex="-1" aria-labelledby="replacePhotoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-nt-primary text-white">
+        <div class="modal-content">
+            <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="replacePhotoModalLabel">
-                    <i class="bi bi-camera-fill me-2"></i>Upload / Replace Photo
+                    <i class="bi bi-camera-fill me-2 text-nt-gold"></i>Upload / Replace Photo
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -357,37 +354,39 @@ require_once __DIR__ . '/../includes/navbar.php';
                 <?= csrfInputField() ?>
                 <input type="hidden" name="action" value="replace_photo">
                 <input type="hidden" name="item_id" id="replaceItemId">
-                
-                <div class="modal-body p-4">
+
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
                         <label class="form-label fw-bold text-nt-dark" id="replaceItemTitleDisplay"></label>
-                        <p class="text-muted small">Choose an image from your computer to display on the live customer website.</p>
+                        <p class="text-nt-muted small mb-0">Choose an image from your device to publish on the live customer website.</p>
                     </div>
 
                     <!-- Current Photo Preview if any -->
-                    <div id="replaceCurrentPreviewWrap" class="mb-3 text-center p-2 bg-light rounded border" style="display: none;">
-                        <span class="d-block small text-muted mb-1">Current Active Photo:</span>
-                        <img id="replaceCurrentPreviewImg" src="" alt="Current" class="rounded shadow-xs" style="max-height: 120px; max-width: 100%; object-fit: cover;">
+                    <div id="replaceCurrentPreviewWrap" class="mb-3 text-center p-3 bg-white rounded-3 border" style="display: none;">
+                        <span class="d-block small text-nt-muted mb-2">Current Active Photo</span>
+                        <img id="replaceCurrentPreviewImg" src="" alt="Current" class="rounded-3 shadow-xs" style="max-height: 130px; max-width: 100%; object-fit: cover;">
                     </div>
 
-                    <!-- File input -->
+                    <!-- File input drop panel -->
                     <div class="mb-3">
-                        <label for="replaceFile" class="form-label fw-semibold">Select New Image File *</label>
-                        <input type="file" class="form-control" id="replaceFile" name="image_file" 
-                               accept="image/jpeg,image/png,image/webp,image/gif" required onchange="previewReplaceImage(this)">
-                        <div class="form-text small">Supported: JPG, PNG, WebP (Max size: 5MB).</div>
+                        <label for="replaceFile" class="form-label">Select New Image File *</label>
+                        <div class="nt-upload-panel">
+                            <input type="file" class="form-control form-control-sm" id="replaceFile" name="image_file"
+                                   accept="image/jpeg,image/png,image/webp,image/gif" required onchange="previewReplaceImage(this)">
+                            <div class="form-text small mt-1">Supported: JPG, PNG, WebP (Max size: 5MB).</div>
+                        </div>
                     </div>
 
                     <!-- New Selected Image Preview -->
-                    <div id="replaceNewPreviewWrap" class="text-center p-3 bg-light rounded border border-success" style="display: none;">
-                        <span class="d-block small fw-bold text-success mb-1">
-                            <i class="bi bi-check-circle me-1"></i>New Image Preview (Ready to Save):
+                    <div id="replaceNewPreviewWrap" class="text-center p-3 bg-white rounded-3 border border-success" style="display: none;">
+                        <span class="d-block small fw-bold text-nt-primary mb-2">
+                            <i class="bi bi-check-circle me-1"></i>New Image Preview (Ready to Save)
                         </span>
-                        <img id="replaceNewPreviewImg" src="" alt="Preview" class="rounded shadow-sm" style="max-height: 160px; max-width: 100%; object-fit: cover;">
+                        <img id="replaceNewPreviewImg" src="" alt="Preview" class="rounded-3 shadow-xs" style="max-height: 160px; max-width: 100%; object-fit: cover;">
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-garden btn-sm">
                         <i class="bi bi-cloud-arrow-up-fill me-1"></i>Save &amp; Publish Photo
                     </button>
@@ -402,49 +401,51 @@ require_once __DIR__ . '/../includes/navbar.php';
      ========================================================================= -->
 <div class="modal fade" id="addGalleryModal" tabindex="-1" aria-labelledby="addGalleryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-nt-primary text-white">
+        <div class="modal-content">
+            <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="addGalleryModalLabel">
-                    <i class="bi bi-plus-circle me-2"></i>Add New Gallery Snapshot
+                    <i class="bi bi-plus-circle me-2 text-nt-gold"></i>Add New Gallery Snapshot
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="" enctype="multipart/form-data">
                 <?= csrfInputField() ?>
                 <input type="hidden" name="action" value="add">
-                
-                <div class="modal-body p-4">
+
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
-                        <label for="addTitle" class="form-label fw-semibold">Snapshot Title *</label>
+                        <label for="addTitle" class="form-label">Snapshot Title *</label>
                         <input type="text" class="form-control" id="addTitle" name="title" placeholder="e.g. Sunset Coffee Corner" required maxlength="100">
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
-                            <label for="addBadge" class="form-label fw-semibold">Badge Tag</label>
+                            <label for="addBadge" class="form-label">Badge Tag</label>
                             <input type="text" class="form-control" id="addBadge" name="badge_text" placeholder="e.g. Ambiance, Coffee, Food" value="Cafe Life" maxlength="50">
                         </div>
                         <div class="col-sm-6">
-                            <label for="addSort" class="form-label fw-semibold">Order #</label>
-                            <input type="number" class="form-control" id="addSort" name="sort_order" value="<?= count($galleryItems) + 1 ?>" min="1">
+                            <label for="addSort" class="form-label">Order #</label>
+                            <input type="number" class="form-control font-monospace" id="addSort" name="sort_order" value="<?= count($galleryItems) + 1 ?>" min="1">
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="addDescription" class="form-label fw-semibold">Caption / Description</label>
+                        <label for="addDescription" class="form-label">Caption / Description</label>
                         <textarea class="form-control" id="addDescription" name="description" rows="2" placeholder="Brief caption describing this moment..."></textarea>
                     </div>
-                    <div class="mb-3">
-                        <label for="addImageFile" class="form-label fw-semibold">
+                    <div class="mb-2">
+                        <label for="addImageFile" class="form-label">
                             <i class="bi bi-image me-1 text-nt-primary"></i>Upload Photo
                         </label>
-                        <input type="file" class="form-control" id="addImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewAddImage(this)">
-                        <div class="form-text small">Upload an image file from your device (JPG, PNG, WebP up to 5MB).</div>
-                        <div id="addPreviewWrap" class="mt-2 text-center p-2 bg-light rounded border" style="display: none;">
-                            <img id="addPreviewImg" src="" class="rounded shadow-xs" style="max-height: 140px; max-width: 100%; object-fit: cover;">
+                        <div class="nt-upload-panel">
+                            <input type="file" class="form-control form-control-sm" id="addImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewAddImage(this)">
+                            <div class="form-text small mt-1">Upload an image file from your device (JPG, PNG, WebP up to 5MB).</div>
+                            <div id="addPreviewWrap" class="mt-3 text-center" style="display: none;">
+                                <img id="addPreviewImg" src="" alt="Preview" class="rounded-3 shadow-xs border" style="max-height: 140px; max-width: 100%; object-fit: cover;">
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-garden btn-sm">
                         <i class="bi bi-check-lg me-1"></i>Save Snapshot
                     </button>
@@ -459,10 +460,10 @@ require_once __DIR__ . '/../includes/navbar.php';
      ========================================================================= -->
 <div class="modal fade" id="editGalleryModal" tabindex="-1" aria-labelledby="editGalleryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-nt-primary text-white">
+        <div class="modal-content">
+            <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="editGalleryModalLabel">
-                    <i class="bi bi-pencil-square me-2"></i>Edit Snapshot Details
+                    <i class="bi bi-pencil-square me-2 text-nt-gold"></i>Edit Snapshot Details
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -471,39 +472,41 @@ require_once __DIR__ . '/../includes/navbar.php';
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="item_id" id="editItemId">
                 <input type="hidden" name="existing_image_url" id="editExistingImageUrl">
-                
-                <div class="modal-body p-4">
+
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
-                        <label for="editTitle" class="form-label fw-semibold">Snapshot Title *</label>
+                        <label for="editTitle" class="form-label">Snapshot Title *</label>
                         <input type="text" class="form-control" id="editTitle" name="title" required maxlength="100">
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
-                            <label for="editBadge" class="form-label fw-semibold">Badge Tag</label>
+                            <label for="editBadge" class="form-label">Badge Tag</label>
                             <input type="text" class="form-control" id="editBadge" name="badge_text" maxlength="50">
                         </div>
                         <div class="col-sm-6">
-                            <label for="editSort" class="form-label fw-semibold">Order #</label>
-                            <input type="number" class="form-control" id="editSort" name="sort_order" min="1">
+                            <label for="editSort" class="form-label">Order #</label>
+                            <input type="number" class="form-control font-monospace" id="editSort" name="sort_order" min="1">
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="editDescription" class="form-label fw-semibold">Caption / Description</label>
+                        <label for="editDescription" class="form-label">Caption / Description</label>
                         <textarea class="form-control" id="editDescription" name="description" rows="2"></textarea>
                     </div>
-                    <div class="mb-3">
-                        <label for="editImageFile" class="form-label fw-semibold">
+                    <div class="mb-2">
+                        <label for="editImageFile" class="form-label">
                             <i class="bi bi-image me-1 text-nt-primary"></i>Replace Photo (Optional)
                         </label>
-                        <input type="file" class="form-control" id="editImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewEditImage(this)">
-                        <div class="form-text small">Leave empty to keep current photo.</div>
-                        <div id="editPreviewWrap" class="mt-2 text-center p-2 bg-light rounded border" style="display: none;">
-                            <img id="editPreviewImg" src="" class="rounded shadow-xs" style="max-height: 140px; max-width: 100%; object-fit: cover;">
+                        <div class="nt-upload-panel">
+                            <input type="file" class="form-control form-control-sm" id="editImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewEditImage(this)">
+                            <div class="form-text small mt-1">Leave empty to keep current photo.</div>
+                            <div id="editPreviewWrap" class="mt-3 text-center" style="display: none;">
+                                <img id="editPreviewImg" src="" alt="Preview" class="rounded-3 shadow-xs border" style="max-height: 140px; max-width: 100%; object-fit: cover;">
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-garden btn-sm">
                         <i class="bi bi-check-lg me-1"></i>Update Snapshot
                     </button>
@@ -548,7 +551,7 @@ function openReplacePhotoModal(id, title, currentImg) {
     document.getElementById('replaceItemTitleDisplay').textContent = 'Snapshot: "' + title + '"';
     document.getElementById('replaceFile').value = '';
     document.getElementById('replaceNewPreviewWrap').style.display = 'none';
-    
+
     const currWrap = document.getElementById('replaceCurrentPreviewWrap');
     const currImg = document.getElementById('replaceCurrentPreviewImg');
     if (currentImg) {
@@ -557,7 +560,7 @@ function openReplacePhotoModal(id, title, currentImg) {
     } else {
         currWrap.style.display = 'none';
     }
-    
+
     bootstrap.Modal.getOrCreateInstance(document.getElementById('replacePhotoModal')).show();
 }
 
@@ -584,7 +587,7 @@ function openEditModal(item) {
     document.getElementById('editSort').value = item.sort_order || 1;
     document.getElementById('editDescription').value = item.description || '';
     document.getElementById('editImageFile').value = '';
-    
+
     const wrap = document.getElementById('editPreviewWrap');
     const img = document.getElementById('editPreviewImg');
     if (item.image_url) {
@@ -593,7 +596,7 @@ function openEditModal(item) {
     } else {
         wrap.style.display = 'none';
     }
-    
+
     bootstrap.Modal.getOrCreateInstance(document.getElementById('editGalleryModal')).show();
 }
 
@@ -631,8 +634,8 @@ function confirmDelete(id, title) {
         text: 'Are you sure you want to remove "' + title + '" from the gallery?',
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#dc3545',
-        cancelButtonColor: '#6c757d',
+        confirmButtonColor: '#B83232',
+        cancelButtonColor: '#5A655C',
         confirmButtonText: 'Yes, delete it'
     }).then((result) => {
         if (result.isConfirmed) {

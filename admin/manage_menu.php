@@ -136,38 +136,38 @@ require_once __DIR__ . '/../includes/navbar.php';
 ?>
 
 <div class="container-fluid px-0">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="admin-page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center">
         <div>
-            <h2 class="h3 fw-bold text-nt-dark mb-1">Menu Catalog</h2>
-            <p class="text-muted small mb-0">Create, edit, upload photos, and toggle live availability of dishes.</p>
+            <h2 class="mb-1">Menu Catalog</h2>
+            <p class="text-nt-muted small mb-0">Create, edit, upload dish photography, and toggle live availability across POS &amp; website.</p>
         </div>
         <div class="mt-3 mt-md-0">
-            <button class="btn btn-garden shadow-sm" data-bs-toggle="modal" data-bs-target="#addItemModal">
+            <button type="button" class="btn btn-garden shadow-xs" data-bs-toggle="modal" data-bs-target="#addItemModal">
                 <i class="bi bi-plus-circle me-1"></i> Add New Product
             </button>
         </div>
     </div>
 
     <!-- Search and Filter Bar -->
-    <div class="card card-garden shadow-sm border mb-4">
+    <div class="card card-garden mb-4 admin-anim-1">
         <div class="card-body p-3">
-            <div class="row g-2">
-                <div class="col-md-5">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-5">
                     <div class="input-group input-group-sm">
                         <span class="input-group-text"><i class="bi bi-search"></i></span>
                         <input type="text" id="searchInput" class="form-control" placeholder="Search items by name...">
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <select id="categoryFilter" class="form-select form-select-sm">
+                <div class="col-6 col-md-4">
+                    <select id="categoryFilter" class="form-select form-select-sm" aria-label="Filter by category">
                         <option value="">All Categories</option>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?= sanitize($cat['name']) ?>"><?= sanitize($cat['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <select id="statusFilter" class="form-select form-select-sm">
+                <div class="col-6 col-md-3">
+                    <select id="statusFilter" class="form-select form-select-sm" aria-label="Filter by status">
                         <option value="">All Statuses</option>
                         <option value="available">Available</option>
                         <option value="unavailable">Unavailable</option>
@@ -177,58 +177,67 @@ require_once __DIR__ . '/../includes/navbar.php';
         </div>
     </div>
 
-    <!-- Menu Table with Image Thumbnail column -->
-    <div class="card card-garden shadow-sm border mobile-card-wrapper">
+    <!-- Menu Table -->
+    <div class="card card-garden mobile-card-wrapper admin-anim-2">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0" id="menuTable">
-                    <thead class="table-light">
+                <table class="table table-garden table-hover align-middle mb-0" id="menuTable">
+                    <thead>
                         <tr>
-                            <th class="ps-3 py-3" style="width: 50px;">#</th>
-                            <th class="py-3" style="width: 70px;">Photo</th>
-                            <th class="py-3">Name</th>
-                            <th class="py-3">Category</th>
-                            <th class="py-3">Price (₱)</th>
-                            <th class="py-3">Status</th>
-                            <th class="pe-3 py-3 text-end">Actions</th>
+                            <th class="ps-3" style="width: 44px;">#</th>
+                            <th style="width: 64px;">Photo</th>
+                            <th>Name &amp; Description</th>
+                            <th>Category</th>
+                            <th class="text-nowrap">Price</th>
+                            <th>Status</th>
+                            <th class="pe-3 text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="menuTableBody">
-                        <?php $count = 1; foreach ($menuItems as $item): ?>
+                        <?php $count = 1; foreach ($menuItems as $item):
+                            $catLow = strtolower((string)$item['category_name']);
+                            $fallbackIcon = match(true) {
+                                str_contains($catLow, 'rice') || str_contains($catLow, 'meal') => 'bi-fire',
+                                str_contains($catLow, 'snack') || str_contains($catLow, 'barkada') => 'bi-basket2-fill',
+                                str_contains($catLow, 'croffle') || str_contains($catLow, 'croissant') => 'bi-cake2-fill',
+                                str_contains($catLow, 'milk tea') || str_contains($catLow, 'frappe') || str_contains($catLow, 'fruit') || str_contains($catLow, 'juice') => 'bi-cup-straw',
+                                default => 'bi-cup-hot-fill'
+                            };
+                        ?>
                         <tr class="menu-row" data-name="<?= strtolower(sanitize($item['name'])) ?>" data-category="<?= sanitize($item['category_name']) ?>" data-status="<?= $item['is_available'] ? 'available' : 'unavailable' ?>">
-                            <td class="menu-td-num ps-3 fw-semibold text-muted"><?= $count++ ?></td>
+                            <td class="menu-td-num ps-3 fw-semibold text-nt-muted font-monospace"><?= $count++ ?></td>
                             <td class="menu-td-photo">
                                 <?php if (!empty($item['image_url'])): ?>
-                                    <img src="<?= sanitize($basePath . $item['image_url']) ?>" alt="<?= sanitize($item['name']) ?>" class="menu-item-thumb">
+                                    <img src="<?= sanitize($basePath . $item['image_url']) ?>" alt="<?= sanitize($item['name']) ?>" class="menu-item-thumb" loading="lazy">
                                 <?php else: ?>
-                                    <div class="menu-item-placeholder"><i class="bi bi-cup-hot"></i></div>
+                                    <div class="menu-item-placeholder"><i class="bi <?= $fallbackIcon ?>"></i></div>
                                 <?php endif; ?>
                             </td>
                             <td class="menu-td-name">
                                 <div class="fw-bold text-nt-dark"><?= sanitize($item['name']) ?></div>
                                 <?php if (!empty($item['description'])): ?>
-                                    <small class="text-muted d-block text-truncate" style="max-width: 250px;"><?= sanitize($item['description']) ?></small>
+                                    <small class="text-nt-muted d-block text-truncate" style="max-width: 220px;"><?= sanitize($item['description']) ?></small>
                                 <?php endif; ?>
                             </td>
                             <td class="menu-td-cat">
-                                <span class="badge bg-light text-nt-dark border"><?= sanitize($item['category_name']) ?></span>
+                                <span class="badge nt-badge-sage rounded-pill"><?= sanitize($item['category_name']) ?></span>
                             </td>
-                            <td class="menu-td-price fw-bold text-nt-primary">₱<?= number_format((float)$item['price'], 2) ?></td>
+                            <td class="menu-td-price fw-bold text-nt-primary font-monospace tabular-nums text-nowrap">₱<?= number_format((float)$item['price'], 2) ?></td>
                             <td class="menu-td-status">
-                                <div class="form-check form-switch m-0">
-                                    <input class="form-check-input status-toggle" type="checkbox" role="switch" 
-                                           id="toggle_<?= $item['id'] ?>" 
+                                <div class="form-check form-switch m-0 d-flex align-items-center gap-2">
+                                    <input class="form-check-input status-toggle" type="checkbox" role="switch"
+                                           id="toggle_<?= $item['id'] ?>"
                                            <?= $item['is_available'] ? 'checked' : '' ?>
                                            onchange="toggleAvailability(<?= $item['id'] ?>, this)">
                                     <label class="form-check-label small" for="toggle_<?= $item['id'] ?>">
-                                        <span class="badge <?= $item['is_available'] ? 'badge-available bg-success' : 'badge-unavailable bg-secondary' ?>" id="badge_<?= $item['id'] ?>">
+                                        <span class="badge <?= $item['is_available'] ? 'badge-available' : 'badge-unavailable' ?>" id="badge_<?= $item['id'] ?>">
                                             <?= $item['is_available'] ? 'Available' : 'Unavailable' ?>
                                         </span>
                                     </label>
                                 </div>
                             </td>
                             <td class="menu-td-actions pe-3 text-end">
-                                <button class="btn btn-sm btn-outline-primary me-1" 
+                                <button type="button" class="btn btn-sm btn-outline-garden-dark me-1"
                                         onclick="editItem(this)"
                                         data-id="<?= $item['id'] ?>"
                                         data-name="<?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>"
@@ -236,66 +245,66 @@ require_once __DIR__ . '/../includes/navbar.php';
                                         data-price="<?= $item['price'] ?>"
                                         data-description="<?= htmlspecialchars((string)($item['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                         data-image="<?= htmlspecialchars((string)($item['image_url'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                                        title="Edit Item">
+                                        title="Edit Item" aria-label="Edit <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" onclick="deleteItem(<?= $item['id'] ?>)" title="Delete Item">
+                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteItem(<?= $item['id'] ?>)" title="Delete Item" aria-label="Delete <?= htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </td>
                         </tr>
                         <?php endforeach; ?>
                         <tr id="noMenuItemsRow" style="display: none;">
-                            <td colspan="7" class="text-center py-4 text-muted">
-                                <i class="bi bi-search fs-3 d-block mb-2 text-secondary"></i>
-                                <strong>No matching menu items found.</strong>
-                                <div class="small text-muted mt-1">Try adjusting your search query, category, or status filter.</div>
+                            <td colspan="7" class="text-center py-5 text-nt-muted">
+                                <i class="bi bi-search fs-3 d-block mb-2 text-nt-secondary"></i>
+                                <strong class="text-nt-dark">No matching menu items found.</strong>
+                                <div class="small mt-1">Try adjusting your search query, category, or status filter.</div>
                             </td>
                         </tr>
                         <?php if (empty($menuItems)): ?>
                             <tr>
-                                <td colspan="7" class="text-center py-4 text-muted">No menu items found.</td>
+                                <td colspan="7" class="text-center py-5 text-nt-muted">No menu items found.</td>
                             </tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-            
+
             <!-- Pagination Controls -->
-            <div class="d-flex justify-content-between align-items-center p-3 border-top" id="paginationControls" style="display: none !important;">
-                <button class="btn btn-sm btn-outline-secondary" id="btnPrevPage" onclick="changePage(-1)">Previous</button>
-                <span id="pageInfo" class="text-muted small">Page 1</span>
-                <button class="btn btn-sm btn-outline-secondary" id="btnNextPage" onclick="changePage(1)">Next</button>
+            <div class="d-flex justify-content-between align-items-center p-3 border-top bg-warm-surface" id="paginationControls" style="display: none !important;">
+                <button type="button" class="btn btn-sm btn-outline-garden-dark" id="btnPrevPage" onclick="changePage(-1)"><i class="bi bi-chevron-left me-1"></i>Previous</button>
+                <span id="pageInfo" class="text-nt-muted small fw-semibold tabular-nums">Page 1</span>
+                <button type="button" class="btn btn-sm btn-outline-garden-dark" id="btnNextPage" onclick="changePage(1)">Next<i class="bi bi-chevron-right ms-1"></i></button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- =========================================================================
-     MODALS: ADD & EDIT MENU ITEM WITH FILE UPLOAD
+     MODALS: ADD & EDIT MENU ITEM WITH STYLED PHOTO UPLOAD PANEL
      ========================================================================= -->
 
 <!-- Add Item Modal -->
 <div class="modal fade" id="addItemModal" tabindex="-1" aria-labelledby="addItemModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-nt-primary text-white">
+        <div class="modal-content">
+            <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="addItemModalLabel">
-                    <i class="bi bi-plus-circle me-2"></i>Add Menu Item
+                    <i class="bi bi-plus-circle me-2 text-nt-gold"></i>Add Menu Item
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="" enctype="multipart/form-data">
                 <?= csrfInputField() ?>
                 <input type="hidden" name="action" value="add">
-                <div class="modal-body p-4">
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
-                        <label for="addName" class="form-label fw-semibold">Item Name *</label>
+                        <label for="addName" class="form-label">Item Name *</label>
                         <input type="text" class="form-control" id="addName" name="name" placeholder="e.g. Batangas Barako Brew" required maxlength="100">
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
-                            <label for="addCategory" class="form-label fw-semibold">Category *</label>
+                            <label for="addCategory" class="form-label">Category *</label>
                             <select class="form-select" id="addCategory" name="category_id" required>
                                 <option value="">Select Category</option>
                                 <?php foreach ($categories as $cat): ?>
@@ -304,31 +313,33 @@ require_once __DIR__ . '/../includes/navbar.php';
                             </select>
                         </div>
                         <div class="col-sm-6">
-                            <label for="addPrice" class="form-label fw-semibold">Price (₱) *</label>
+                            <label for="addPrice" class="form-label">Price (₱) *</label>
                             <div class="input-group">
                                 <span class="input-group-text">₱</span>
-                                <input type="number" class="form-control" id="addPrice" name="price" step="0.01" min="0.01" placeholder="0.00" required>
+                                <input type="number" class="form-control font-monospace" id="addPrice" name="price" step="0.01" min="0.01" placeholder="0.00" required>
                             </div>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="addDescription" class="form-label fw-semibold">Description</label>
+                        <label for="addDescription" class="form-label">Description</label>
                         <textarea class="form-control" id="addDescription" name="description" rows="2" placeholder="Brief description of flavors, ingredients..."></textarea>
                     </div>
-                    <!-- Photo File Upload input -->
-                    <div class="mb-3">
-                        <label for="addImageFile" class="form-label fw-semibold">
+                    <!-- Styled Photo Upload Panel -->
+                    <div class="mb-2">
+                        <label for="addImageFile" class="form-label">
                             <i class="bi bi-image me-1 text-nt-primary"></i>Upload Product Photo
                         </label>
-                        <input type="file" class="form-control" id="addImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewAddImage(this)">
-                        <div class="form-text small">Select an image from your device (JPG, PNG, WebP up to 5MB).</div>
-                        <div id="addPreviewBox" class="mt-2 text-center" style="display: none;">
-                            <img src="" id="addPreviewImg" class="rounded border shadow-sm" style="max-height: 120px; max-width: 100%; object-fit: cover;">
+                        <div class="nt-upload-panel">
+                            <input type="file" class="form-control form-control-sm" id="addImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewAddImage(this)">
+                            <div class="form-text small mt-1">Supported: JPG, PNG, WebP, GIF (max 5MB).</div>
+                            <div id="addPreviewBox" class="mt-3 text-center" style="display: none;">
+                                <img src="" id="addPreviewImg" alt="Preview" class="rounded-3 border shadow-xs" style="max-height: 130px; max-width: 100%; object-fit: cover;">
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-garden btn-sm"><i class="bi bi-check-lg me-1"></i>Save Item</button>
                 </div>
             </form>
@@ -339,10 +350,10 @@ require_once __DIR__ . '/../includes/navbar.php';
 <!-- Edit Item Modal -->
 <div class="modal fade" id="editItemModal" tabindex="-1" aria-labelledby="editItemModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-nt-primary text-white">
+        <div class="modal-content">
+            <div class="modal-header">
                 <h5 class="modal-title fw-bold" id="editItemModalLabel">
-                    <i class="bi bi-pencil-square me-2"></i>Edit Menu Item
+                    <i class="bi bi-pencil-square me-2 text-nt-gold"></i>Edit Menu Item
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -351,14 +362,14 @@ require_once __DIR__ . '/../includes/navbar.php';
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="item_id" id="editItemId">
                 <input type="hidden" name="existing_image_url" id="editExistingImageUrl">
-                <div class="modal-body p-4">
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
-                        <label for="editName" class="form-label fw-semibold">Item Name *</label>
+                        <label for="editName" class="form-label">Item Name *</label>
                         <input type="text" class="form-control" id="editName" name="name" required maxlength="100">
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col-sm-6">
-                            <label for="editCategory" class="form-label fw-semibold">Category *</label>
+                            <label for="editCategory" class="form-label">Category *</label>
                             <select class="form-select" id="editCategory" name="category_id" required>
                                 <option value="">Select Category</option>
                                 <?php foreach ($categories as $cat): ?>
@@ -367,32 +378,34 @@ require_once __DIR__ . '/../includes/navbar.php';
                             </select>
                         </div>
                         <div class="col-sm-6">
-                            <label for="editPrice" class="form-label fw-semibold">Price (₱) *</label>
+                            <label for="editPrice" class="form-label">Price (₱) *</label>
                             <div class="input-group">
                                 <span class="input-group-text">₱</span>
-                                <input type="number" class="form-control" id="editPrice" name="price" step="0.01" min="0.01" required>
+                                <input type="number" class="form-control font-monospace" id="editPrice" name="price" step="0.01" min="0.01" required>
                             </div>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label for="editDescription" class="form-label fw-semibold">Description</label>
+                        <label for="editDescription" class="form-label">Description</label>
                         <textarea class="form-control" id="editDescription" name="description" rows="2"></textarea>
                     </div>
-                    <!-- Photo Upload for Edit -->
-                    <div class="mb-3">
-                        <label for="editImageFile" class="form-label fw-semibold">
+                    <!-- Styled Photo Upload Panel for Edit -->
+                    <div class="mb-2">
+                        <label for="editImageFile" class="form-label">
                             <i class="bi bi-image me-1 text-nt-primary"></i>Product Photo
                         </label>
-                        <input type="file" class="form-control" id="editImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewEditImage(this)">
-                        <div class="form-text small">Upload a new photo to replace, or leave blank to keep current photo.</div>
-                        <div id="editPreviewBox" class="mt-2 text-center" style="display: none;">
-                            <img src="" id="editPreviewImg" class="rounded border shadow-sm" style="max-height: 120px; max-width: 100%; object-fit: cover;">
-                            <div class="small text-muted mt-1" id="editPreviewNote">Current Photo</div>
+                        <div class="nt-upload-panel">
+                            <input type="file" class="form-control form-control-sm" id="editImageFile" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="previewEditImage(this)">
+                            <div class="form-text small mt-1">Upload a new photo to replace, or leave blank to keep current photo.</div>
+                            <div id="editPreviewBox" class="mt-3 text-center" style="display: none;">
+                                <img src="" id="editPreviewImg" alt="Current Photo" class="rounded-3 border shadow-xs" style="max-height: 130px; max-width: 100%; object-fit: cover;">
+                                <div class="small text-nt-muted mt-1" id="editPreviewNote">Current Photo</div>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-garden btn-sm"><i class="bi bi-check-lg me-1"></i>Update Item</button>
                 </div>
             </form>
@@ -450,7 +463,7 @@ require_once __DIR__ . '/../includes/navbar.php';
             });
         });
     <?php endif; ?>
-    
+
     <?php if ($errorMsg): ?>
         document.addEventListener('DOMContentLoaded', function() {
             Swal.fire({
@@ -468,15 +481,15 @@ require_once __DIR__ . '/../includes/navbar.php';
         document.getElementById('editCategory').value = button.getAttribute('data-category');
         document.getElementById('editPrice').value = button.getAttribute('data-price');
         document.getElementById('editDescription').value = button.getAttribute('data-description');
-        
+
         const existingImg = button.getAttribute('data-image') || '';
         document.getElementById('editExistingImageUrl').value = existingImg;
         document.getElementById('editImageFile').value = '';
-        
+
         const previewBox = document.getElementById('editPreviewBox');
         const previewImg = document.getElementById('editPreviewImg');
         const previewNote = document.getElementById('editPreviewNote');
-        
+
         if (existingImg) {
             previewImg.src = '<?= sanitize($basePath) ?>' + existingImg;
             previewNote.textContent = 'Current Photo';
@@ -484,7 +497,7 @@ require_once __DIR__ . '/../includes/navbar.php';
         } else {
             previewBox.style.display = 'none';
         }
-        
+
         var editModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editItemModal'));
         editModal.show();
     }
@@ -496,8 +509,8 @@ require_once __DIR__ . '/../includes/navbar.php';
             text: "This item will be removed from the catalog.",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#6c757d',
+            confirmButtonColor: '#B83232',
+            cancelButtonColor: '#5A655C',
             confirmButtonText: 'Yes, delete it!'
         }).then((result) => {
             if (result.isConfirmed) {
@@ -509,12 +522,12 @@ require_once __DIR__ . '/../includes/navbar.php';
 
     // Toggle Availability
     let currentCsrfToken = document.querySelector('input[name="csrf_token"]').value;
-    
+
     async function toggleAvailability(itemId, checkbox) {
         const originalState = !checkbox.checked;
         const badge = document.getElementById('badge_' + itemId);
         const tr = checkbox.closest('tr');
-        
+
         try {
             const formData = new FormData();
             formData.append('item_id', itemId);
@@ -537,12 +550,12 @@ require_once __DIR__ . '/../includes/navbar.php';
 
                 checkbox.checked = data.is_available == 1;
                 tr.setAttribute('data-status', data.is_available == 1 ? 'available' : 'unavailable');
-                
+
                 if (data.is_available == 1) {
-                    badge.className = 'badge badge-available bg-success';
+                    badge.className = 'badge badge-available';
                     badge.textContent = 'Available';
                 } else {
-                    badge.className = 'badge badge-unavailable bg-secondary';
+                    badge.className = 'badge badge-unavailable';
                     badge.textContent = 'Unavailable';
                 }
 
@@ -585,7 +598,7 @@ require_once __DIR__ . '/../includes/navbar.php';
         const pageInfo = document.getElementById('pageInfo');
         const btnPrev = document.getElementById('btnPrevPage');
         const btnNext = document.getElementById('btnNextPage');
-        
+
         let currentPage = 1;
         const itemsPerPage = 10;
         let filteredRows = [...rows];
@@ -620,7 +633,7 @@ require_once __DIR__ . '/../includes/navbar.php';
             }
 
             const totalPages = Math.ceil(filteredRows.length / itemsPerPage) || 1;
-            
+
             if (filteredRows.length > itemsPerPage) {
                 paginationControls.style.removeProperty('display');
                 pageInfo.textContent = `Page ${currentPage} of ${totalPages} (${filteredRows.length} items)`;

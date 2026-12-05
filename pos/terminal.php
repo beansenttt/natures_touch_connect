@@ -6,10 +6,7 @@ require_once __DIR__ . '/../config/rate_limiter.php';
 
 sendSecurityHeaders();
 initSession();
-if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
-    header("Location: " . getBasePath() . "/auth/login.php");
-    exit;
-}
+requireAuth(['admin', 'cashier']);
 
 $pdo = Database::getInstance();
 $stmt = $pdo->query("SELECT id, name FROM categories ORDER BY sort_order, name");
@@ -66,14 +63,14 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
   <!-- POS Focus Mode Banner (Visible only when Focus Mode / Fullscreen is active) -->
   <div id="posFocusExitBar" class="pos-focus-exit-bar">
     <div class="d-flex align-items-center gap-2">
-      <img src="<?= sanitize($basePath) ?>/assets/images/logo.png" alt="Nature's Touch" width="24" height="24" class="rounded-circle bg-white" style="width: 24px !important; height: 24px !important; object-fit: cover;">
-      <span class="fw-bold">Nature's Touch POS</span>
-      <span class="badge-focus d-none d-sm-inline-flex"><i class="bi bi-display me-1"></i>Focus Mode</span>
+      <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="26" height="26" class="nt-logo-focus">
+      <span class="fw-bold font-heading">Nature's Touch POS</span>
+      <span class="badge-focus d-none d-sm-inline-flex align-items-center"><i class="bi bi-display me-1"></i>Focus Mode</span>
     </div>
     <div class="d-flex align-items-center gap-2 gap-sm-3">
       <span class="small opacity-75 d-none d-md-inline">Cashier: <?= sanitize($_SESSION['full_name'] ?? 'Staff') ?></span>
-      <span id="posFocusClock" class="small fw-semibold d-none d-sm-inline"></span>
-      <button type="button" id="btnExitFocusMode" onclick="exitPosFocusMode();" class="btn btn-sm btn-outline-light py-1 px-2.5 fw-semibold d-inline-flex align-items-center gap-1" title="Exit Focus Mode (Esc)">
+      <span id="posFocusClock" class="small fw-semibold font-monospace tabular-nums d-none d-sm-inline"></span>
+      <button type="button" id="btnExitFocusMode" onclick="exitPosFocusMode();" class="btn btn-sm btn-outline-light py-1 px-3 fw-semibold d-inline-flex align-items-center gap-1 rounded-pill" title="Exit Focus Mode (Esc)">
         <i class="bi bi-fullscreen-exit"></i>
         <span>Exit Focus</span>
       </button>
@@ -81,14 +78,14 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
   </div>
 
   <!-- Mobile & Tablet Switcher Bar -->
-  <div class="pos-mobile-nav d-lg-none p-2 bg-white border-bottom d-flex gap-2 align-items-center">
+  <div class="pos-mobile-nav d-lg-none p-2 bg-warm-surface border-bottom d-flex gap-2 align-items-center">
     <button type="button" class="btn btn-sm btn-garden flex-fill" id="btnShowMobileMenu">
       <i class="bi bi-grid-3x3-gap-fill me-1"></i>Products Menu
     </button>
     <button type="button" class="btn btn-sm btn-outline-garden-dark flex-fill" id="btnShowMobileCart">
-      <i class="bi bi-cart3 me-1"></i>Order Cart (<span id="mobileCartBadge">0</span>)
+      <i class="bi bi-cart3 me-1"></i>Order Cart (<span id="mobileCartBadge" class="tabular-nums">0</span>)
     </button>
-    <button type="button" class="btn btn-sm btn-outline-garden-dark" id="btnMobileFocusMode" onclick="togglePosFocusMode();" title="Fullscreen Focus Mode">
+    <button type="button" class="btn btn-sm btn-outline-garden-dark" id="btnMobileFocusMode" onclick="togglePosFocusMode();" title="Fullscreen Focus Mode" aria-label="Toggle Focus Mode">
       <i class="bi bi-arrows-fullscreen"></i>
     </button>
   </div>
@@ -96,23 +93,23 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
   <div class="pos-container">
     <!-- LEFT PANEL -->
     <div class="pos-left-panel" id="posLeftPanel">
-      <!-- .pos-left-header: flex row, title 'Menu Items' + date -->
+      <!-- .pos-left-header -->
       <div class="pos-left-header d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2">
-          <h5 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill me-2 text-nt-primary"></i>Menu Items</h5>
-          <span class="text-muted small d-none d-sm-inline" id="posHeaderDateTime"><?php echo date('F j, Y &bull; h:i A'); ?></span>
+          <h5 class="mb-0 fw-bold font-heading text-nt-dark"><i class="bi bi-grid-3x3-gap-fill me-2 text-nt-primary"></i>Menu Items</h5>
         </div>
+        <span class="text-nt-muted small d-none d-sm-inline font-monospace tabular-nums" id="posHeaderDateTime"><?php echo date('F j, Y &bull; h:i A'); ?></span>
       </div>
-      <!-- .pos-left-filters: category tabs (touch scroll) + search -->
+      <!-- .pos-left-filters -->
       <div class="pos-left-filters">
         <div class="pos-category-pills-wrap">
           <ul class="nav nav-pills" id="posCategoryTabs">
               <li class="nav-item">
-                  <button class="nav-link active btn-garden" data-category="all">All</button>
+                  <button type="button" class="nav-link active btn-garden" data-category="all">All</button>
               </li>
               <?php foreach ($categories as $cat): ?>
                   <li class="nav-item">
-                      <button class="nav-link btn-garden-outline" data-category="<?php echo sanitize((string)$cat['id']); ?>">
+                      <button type="button" class="nav-link btn-garden-outline" data-category="<?php echo sanitize((string)$cat['id']); ?>">
                           <?php echo sanitize($cat['name']); ?>
                       </button>
                   </li>
@@ -121,10 +118,11 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
         </div>
         <div class="input-group input-group-sm">
           <span class="input-group-text"><i class="bi bi-search"></i></span>
-          <input type="text" class="form-control" id="posSearch" placeholder="Search menu...">
+          <label for="posSearch" class="visually-hidden">Search menu items</label>
+          <input type="text" class="form-control" id="posSearch" placeholder="Search dishes, drinks, or treats...">
         </div>
       </div>
-      <!-- .pos-left-scroll: the scrollable product grid -->
+      <!-- .pos-left-scroll -->
       <div class="pos-left-scroll">
         <div class="row g-2" id="posProductGrid"></div>
       </div>
@@ -132,55 +130,60 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
 
     <!-- RIGHT PANEL -->
     <div class="pos-right-panel" id="posRightPanel">
-      <!-- .pos-right-header: 'Current Order' title + count badge -->
-      <div class="pos-right-header d-flex justify-content-between align-items-center">
-        <h5 class="mb-0 fw-bold"><i class="bi bi-cart3 me-2 text-nt-primary"></i>Current Order</h5>
-        <span class="badge rounded-pill bg-nt-primary" id="orderCountBadge">0</span>
+      <!-- .pos-right-header -->
+      <div class="pos-right-header d-flex justify-content-between align-items-center" id="posRightHeader">
+        <h5 class="mb-0 fw-bold font-heading text-nt-dark"><i class="bi bi-cart3 me-2 text-nt-primary"></i>Current Order</h5>
+        <span class="badge rounded-pill bg-nt-primary px-3 py-1 tabular-nums" id="orderCountBadge">0</span>
       </div>
-      <!-- .pos-cart-scroll: scrollable cart items -->
+      <!-- .pos-cart-scroll -->
       <div class="pos-cart-scroll" id="posCartList">
-        <div class="text-center text-muted mt-5">
-            <i class="bi bi-cart-x fs-1"></i>
-            <p class="mt-2">Cart is empty</p>
+        <div class="pos-empty-state">
+            <div class="pos-empty-icon"><i class="bi bi-cart3"></i></div>
+            <div class="fw-bold text-nt-dark mb-1">Cart is empty</div>
+            <p class="small text-nt-muted mb-0">Tap any menu item on the left to start an order.</p>
         </div>
       </div>
-      <!-- .pos-right-footer: fixed bottom section -->
+      <!-- .pos-right-footer -->
       <div class="pos-right-footer">
-        <!-- .pos-totals-area: subtotal/tax/discount/total rows -->
+        <!-- .pos-totals-area -->
         <div class="pos-totals-area">
           <div class="pos-total-row"><span>Subtotal</span><span id="posSubtotal">₱0.00</span></div>
           <div class="pos-total-row"><span>Tax (0%)</span><span id="posTax">₱0.00</span></div>
           <div class="pos-total-row"><span>Discount</span><span id="posDiscount">₱0.00</span></div>
           <div class="pos-total-row grand"><span class="pos-grand-total-label">TOTAL</span><span id="posTotal">₱0.00</span></div>
         </div>
-        <!-- .pos-payment-area: payment method selector + cash input -->
+        <!-- .pos-payment-area -->
         <div class="pos-payment-area">
-          <div class="d-flex justify-content-between align-items-center mb-1">
-            <label class="fw-bold mb-0">Payment Method</label>
-            <div class="btn-group btn-group-sm" role="group">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="pos-payment-label mb-0">Payment Method</label>
+            <div class="btn-group btn-group-sm pos-payment-toggle gap-1" role="group" aria-label="Payment method">
               <input type="radio" class="btn-check" name="payment_method" id="payCash" value="cash" checked>
-              <label class="btn btn-outline-success py-1 px-2.5 fw-semibold" for="payCash"><i class="bi bi-cash me-1"></i>Cash</label>
+              <label class="btn btn-pay-cash" for="payCash"><i class="bi bi-cash me-1"></i>Cash</label>
               <input type="radio" class="btn-check" name="payment_method" id="payGcash" value="gcash">
-              <label class="btn btn-outline-primary py-1 px-2.5 fw-semibold" for="payGcash"><i class="bi bi-phone me-1"></i>GCash</label>
+              <label class="btn btn-pay-gcash" for="payGcash"><i class="bi bi-phone me-1"></i>GCash</label>
             </div>
           </div>
           <div id="cashInputContainer">
-            <div class="row g-2 align-items-center mt-0.5">
+            <div class="row g-2 align-items-center">
               <div class="col-7">
                 <div class="input-group input-group-sm">
-                  <span class="input-group-text py-1 px-2">₱</span>
-                  <input type="number" class="form-control form-control-sm text-end py-1" id="cashTendered" min="0" step="0.01" placeholder="0.00">
+                  <span class="input-group-text fw-bold">₱</span>
+                  <label for="cashTendered" class="visually-hidden">Cash tendered amount</label>
+                  <input type="number" class="form-control form-control-sm text-end font-monospace tabular-nums fw-semibold" id="cashTendered" min="0" step="0.01" placeholder="Cash tendered (0.00)">
                 </div>
               </div>
-              <div class="col-5 text-end small fw-bold">
-                <span class="text-muted" style="font-size: 0.76rem;">Change: </span><span id="changeAmount" class="text-success" style="font-size: 0.86rem;">₱0.00</span>
+              <div class="col-5 text-end">
+                <div class="pos-change-pill">
+                  <span class="text-nt-muted">Change:</span>
+                  <span id="changeAmount" class="text-success fw-bold font-monospace">₱0.00</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
-        <!-- .pos-action-area: checkout + clear buttons side-by-side -->
-        <div class="pos-action-area d-flex gap-2 p-2 px-3">
-          <button type="button" class="btn btn-outline-danger btn-sm px-2.5 d-flex align-items-center justify-content-center" id="clearCartBtn" title="Clear Cart">
+        <!-- .pos-action-area -->
+        <div class="pos-action-area d-flex gap-2">
+          <button type="button" class="btn btn-outline-danger btn-sm px-3 d-flex align-items-center justify-content-center" id="clearCartBtn" title="Clear Cart" aria-label="Clear Cart">
             <i class="bi bi-trash fs-6"></i>
           </button>
           <button type="button" class="btn btn-garden flex-grow-1 py-2 fw-bold d-flex align-items-center justify-content-center gap-2" id="checkoutBtn" disabled>
@@ -192,11 +195,11 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
     </div>
   </div>
 
-  <!-- Mobile Quick Floating Cart Bar (Shown when cart has items on phone view) -->
+  <!-- Mobile Quick Floating Cart Bar -->
   <div id="posMobileFloatingCart" class="pos-mobile-floating-cart d-lg-none" style="display: none;">
     <div class="d-flex align-items-center gap-2">
-      <span class="badge bg-white text-nt-primary fw-bold" id="floatCartBadge">0 items</span>
-      <span class="fw-bold" id="floatCartTotal">₱0.00</span>
+      <span class="badge bg-white text-nt-primary fw-bold rounded-pill px-2 tabular-nums" id="floatCartBadge">0 items</span>
+      <span class="fw-bold font-monospace tabular-nums" id="floatCartTotal">₱0.00</span>
     </div>
     <div class="d-flex align-items-center gap-1 small fw-bold">
       <span>View Cart</span>
@@ -205,33 +208,51 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
   </div>
 </div>
 
+<!-- DRINK SIZE SELECTION MODAL -->
+<div class="modal fade" id="posSizeModal" tabindex="-1" aria-labelledby="posSizeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0" id="posSizeModalLabel">Select Drink Size</h6>
+                    <small class="text-white-50" id="posSizeModalSubtitle"></small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-warm-surface">
+                <div class="d-grid gap-2" id="posSizeOptionsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- RECEIPT MODAL -->
 <div class="modal fade" id="receiptModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-sm">
         <div class="modal-content">
-            <div class="modal-body p-4" id="receiptContent">
-                <div class="text-center mb-4">
-                    <img src="<?= sanitize($basePath) ?>/assets/images/logo.png" alt="Nature's Touch" width="50" height="50" class="rounded-circle mb-2" style="width: 50px !important; height: 50px !important; max-width: 50px !important; max-height: 50px !important; object-fit: cover !important;">
-                    <h5 class="fw-bold mb-1">Nature's Touch</h5>
-                    <p class="mb-0 small">Garden Food &amp; Cafe</p>
-                    <p class="small text-muted border-bottom pb-2 mb-2">Camalig St., Brgy. Bilaran, Nasugbu, Batangas</p>
-                    <div class="d-flex justify-content-between small text-start">
+            <div class="modal-body p-4 receipt-paper" id="receiptContent">
+                <div class="text-center mb-3">
+                    <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="52" height="52" class="nt-logo-receipt mb-2">
+                    <h5 class="fw-bold mb-0">Nature's Touch</h5>
+                    <p class="mb-0 small fw-semibold text-nt-primary">Garden Food &amp; Cafe</p>
+                    <p class="small text-nt-muted pb-2 mb-2" style="border-bottom: 1px dashed var(--nt-border);">Camalig St., Brgy. Bilaran, Nasugbu, Batangas</p>
+                    <div class="d-flex justify-content-between small text-start font-monospace">
                         <span id="receiptDate"></span>
                         <span id="receiptTime"></span>
                     </div>
                     <div class="d-flex justify-content-between small text-start mt-1">
-                        <span>Order #:</span>
-                        <span id="receiptOrderRef" class="fw-bold"></span>
+                        <span class="text-nt-muted">Order #:</span>
+                        <span id="receiptOrderRef" class="fw-bold font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between small text-start mt-1">
-                        <span>Cashier:</span>
-                        <span id="receiptCashier"></span>
+                        <span class="text-nt-muted">Cashier:</span>
+                        <span id="receiptCashier" class="fw-semibold"></span>
                     </div>
                 </div>
 
                 <table class="table table-sm table-borderless small mb-3">
                     <thead>
-                        <tr class="border-bottom">
+                        <tr style="border-bottom: 1px dashed var(--nt-border);">
                             <th>Qty</th>
                             <th>Item</th>
                             <th class="text-end">Total</th>
@@ -242,157 +263,48 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                     </tbody>
                 </table>
 
-                <div class="border-top pt-2 small">
+                <div class="receipt-divider pt-2 small">
                     <div class="d-flex justify-content-between mb-1">
-                        <span>Subtotal:</span>
-                        <span id="receiptSubtotal"></span>
+                        <span class="text-nt-muted">Subtotal:</span>
+                        <span id="receiptSubtotal" class="font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between mb-1">
-                        <span>Tax:</span>
-                        <span id="receiptTax"></span>
+                        <span class="text-nt-muted">Tax:</span>
+                        <span id="receiptTax" class="font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
-                        <span>Discount:</span>
-                        <span id="receiptDiscount"></span>
+                        <span class="text-nt-muted">Discount:</span>
+                        <span id="receiptDiscount" class="font-monospace"></span>
                     </div>
-                    <div class="d-flex justify-content-between fw-bold fs-6 border-top pt-2 mb-3">
+                    <div class="d-flex justify-content-between fw-bold fs-6 receipt-divider pt-2 mb-3">
                         <span>TOTAL:</span>
-                        <span id="receiptTotal"></span>
+                        <span id="receiptTotal" class="font-monospace text-nt-primary"></span>
                     </div>
                 </div>
 
-                <div class="border-top pt-2 small mb-4">
+                <div class="receipt-divider pt-2 small mb-4">
                     <div class="d-flex justify-content-between mb-1">
-                        <span id="receiptPaymentMethodLabel">Cash Tendered:</span>
-                        <span id="receiptTendered"></span>
+                        <span id="receiptPaymentMethodLabel" class="text-nt-muted">Cash Tendered:</span>
+                        <span id="receiptTendered" class="font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between fw-bold">
                         <span>Change:</span>
-                        <span id="receiptChange"></span>
+                        <span id="receiptChange" class="font-monospace"></span>
                     </div>
                 </div>
 
-                <div class="text-center small fst-italic">
-                    Thank you for dining with us!
+                <div class="text-center small fst-italic text-nt-muted">
+                    Thank you for dining with us!<br>
+                    <span class="fw-semibold">Sip Happy, Live Fresh</span>
                 </div>
             </div>
             <div class="modal-footer justify-content-between">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="newOrderBtn">New Order</button>
+                <button type="button" class="btn btn-outline-garden-dark btn-sm" id="newOrderBtn">New Order</button>
                 <button type="button" class="btn btn-garden btn-sm" id="printReceiptBtn"><i class="bi bi-printer me-1"></i>Print</button>
             </div>
         </div>
     </div>
 </div>
-
-<style>
-.nav-pills .nav-link.active { background-color: var(--nt-primary) !important; color: white !important; }
-.nav-pills .nav-link:not(.active) { color: var(--nt-primary); }
-@media print {
-    @page {
-        margin: 8mm;
-    }
-    html,
-    body,
-    body.is-pos-page,
-    body:has(.pos-wrapper),
-    .app-layout,
-    .app-main-content,
-    body.is-pos-page .app-main-content,
-    body:has(.pos-wrapper) .app-main-content,
-    .app-content-body,
-    body.is-pos-page .app-content-body,
-    body:has(.pos-wrapper) .app-content-body {
-        height: auto !important;
-        min-height: 0 !important;
-        max-height: none !important;
-        overflow: visible !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        display: block !important;
-        position: static !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-    }
-    .app-sidebar,
-    .sidebar-backdrop,
-    .app-topbar,
-    .pos-focus-exit-bar,
-    .pos-wrapper,
-    .pos-mobile-floating-cart,
-    .app-staff-footer,
-    #userProfileModal,
-    .modal-backdrop,
-    .swal2-container,
-    #receiptModal .modal-footer {
-        display: none !important;
-    }
-    #receiptModal,
-    #receiptModal.fade,
-    #receiptModal.show {
-        position: static !important;
-        display: block !important;
-        opacity: 1 !important;
-        visibility: visible !important;
-        overflow: visible !important;
-        width: 100% !important;
-        height: auto !important;
-        max-height: none !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #ffffff !important;
-    }
-    #receiptModal .modal-dialog {
-        position: static !important;
-        display: block !important;
-        transform: none !important;
-        width: 100% !important;
-        max-width: 320px !important;
-        height: auto !important;
-        max-height: none !important;
-        margin: 0 auto !important;
-        padding: 0 !important;
-        overflow: visible !important;
-    }
-    #receiptModal .modal-content {
-        position: static !important;
-        display: block !important;
-        width: 100% !important;
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        border: 1px dashed #9ca3af !important;
-        border-radius: 6px !important;
-        box-shadow: none !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-    }
-    #receiptContent {
-        position: static !important;
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        overflow: visible !important;
-        width: 100% !important;
-        height: auto !important;
-        max-height: none !important;
-        padding: 16px !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-    }
-    #receiptContent * {
-        visibility: visible !important;
-        color: #000000 !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-    #receiptContent table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-    }
-}
-</style>
 
 <?php
 ob_start();

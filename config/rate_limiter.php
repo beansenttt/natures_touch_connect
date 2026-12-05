@@ -6,7 +6,10 @@ class RateLimiter {
     private static ?self $instance = null;
 
     private function __construct() {
-        $tempDir = sys_get_temp_dir() . '/natures_touch_ratelimit';
+        $envDir = getenv('NT_RATE_LIMIT_DIR');
+        $tempDir = (is_string($envDir) && trim($envDir) !== '')
+            ? trim($envDir)
+            : (sys_get_temp_dir() . '/natures_touch_ratelimit');
         if (!@is_dir($tempDir)) {
             @mkdir($tempDir, 0755, true);
         }

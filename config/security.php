@@ -49,6 +49,62 @@ function validateCsrfToken(string $token): bool {
     return true;
 }
 
+function destroyCurrentSession(): void {
+    $_SESSION = [];
+    if (ini_get("session.use_cookies")) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000,
+            $params["path"], $params["domain"],
+            $params["secure"], $params["httponly"]
+        );
+    }
+    session_unset();
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+}
+
+/**
+ * Verifies the currently signed-in user directly against the database,
+ * refreshing session role/identity fields on every request and immediately
+ * invalidating the session if the account was deactivated or removed.
+ */
+function syncAuthenticatedUser(): ?array {
+    if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || empty($_SESSION['user_id'])) {
+        return null;
+    }
+    $userId = (int)$_SESSION['user_id'];
+    if ($userId <= 0) {
+        destroyCurrentSession();
+        return null;
+    }
+    try {
+        require_once __DIR__ . '/database.php';
+        $db = Database::getInstance();
+        $stmt = $db->prepare("SELECT id, username, full_name, role, is_active FROM users WHERE id = ?");
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user || (int)$user['is_active'] !== 1) {
+            destroyCurrentSession();
+            return null;
+        }
+        $_SESSION['user_id'] = (int)$user['id'];
+        $_SESSION['username'] = (string)$user['username'];
+        $_SESSION['full_name'] = (string)$user['full_name'];
+        $_SESSION['role'] = (string)$user['role'];
+        return [
+            'id' => (int)$user['id'],
+            'username' => (string)$user['username'],
+            'full_name' => (string)$user['full_name'],
+            'role' => (string)$user['role'],
+            'is_active' => 1,
+        ];
+    } catch (Throwable $e) {
+        error_log("Database error in syncAuthenticatedUser: " . $e->getMessage());
+        return null;
+    }
+}
+
 function isUserActive(int $userId): bool {
     if ($userId <= 0) {
         return false;
@@ -75,29 +131,47 @@ function requireAuth(string|array|null $role = null): void {
         exit;
     }
 
+    $liveUser = syncAuthenticatedUser();
+    if ($liveUser === null) {
+        header("Location: {$basePath}/auth/login.php?error=deactivated");
+        exit;
+    }
+
     if ($role !== null) {
         $allowed = is_array($role) ? $role : [$role];
-        if (!isset($_SESSION['role']) || !in_array($_SESSION['role'], $allowed, true)) {
+        if (!in_array($liveUser['role'], $allowed, true)) {
             header("Location: {$basePath}/auth/login.php?error=forbidden");
             exit;
         }
     }
+}
 
-    $userId = (int)$_SESSION['user_id'];
-    if (!isUserActive($userId)) {
-        $_SESSION = [];
-        if (ini_get("session.use_cookies")) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000,
-                $params["path"], $params["domain"],
-                $params["secure"], $params["httponly"]
-            );
-        }
-        session_unset();
-        session_destroy();
-        header("Location: {$basePath}/auth/login.php?error=deactivated");
+function requireApiAuth(string|array|null $role = null): array {
+    initSession();
+
+    if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || empty($_SESSION['user_id'])) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Unauthorized']);
         exit;
     }
+
+    $liveUser = syncAuthenticatedUser();
+    if ($liveUser === null) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Account deactivated.']);
+        exit;
+    }
+
+    if ($role !== null) {
+        $allowed = is_array($role) ? $role : [$role];
+        if (!in_array($liveUser['role'], $allowed, true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Forbidden: insufficient role privileges.']);
+            exit;
+        }
+    }
+
+    return $liveUser;
 }
 
 function sanitize(string $data): string {
@@ -107,6 +181,16 @@ function sanitize(string $data): string {
 function csrfInputField(): string {
     $token = generateCsrfToken();
     return '<input type="hidden" name="csrf_token" value="' . sanitize($token) . '">';
+}
+
+function getLogoUrl(): string {
+    static $cached = null;
+    if ($cached === null) {
+        $logoFile = __DIR__ . '/../assets/images/logo.png';
+        $ver = file_exists($logoFile) ? (string)filemtime($logoFile) : '1';
+        $cached = getBasePath() . '/assets/images/logo.png?v=' . $ver;
+    }
+    return $cached;
 }
 
 function getBasePath(): string {
@@ -120,7 +204,10 @@ function getBasePath(): string {
 }
 
 function getRateLimitStorageDir(): string {
-    $tempDir = sys_get_temp_dir() . '/natures_touch_ratelimit';
+    $envDir = getenv('NT_RATE_LIMIT_DIR');
+    $tempDir = (is_string($envDir) && trim($envDir) !== '')
+        ? trim($envDir)
+        : (sys_get_temp_dir() . '/natures_touch_ratelimit');
     if (!@is_dir($tempDir)) {
         @mkdir($tempDir, 0755, true);
     }

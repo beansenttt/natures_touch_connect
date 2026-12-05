@@ -8,28 +8,28 @@ $pageTitle = $pageTitle ?? "Nature's Touch Connect";
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= sanitize($pageTitle) ?></title>
-    
+
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="<?= sanitize($basePath) ?>/assets/images/logo.png">
-    
+    <link rel="icon" type="image/png" href="<?= sanitize(getLogoUrl()) ?>">
+
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- SweetAlert2 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
-    
-    <!-- Google Fonts: Inter (matching LayRate-v.1) -->
+
+    <!-- Google Fonts: Fraunces (Editorial Display), Plus Jakarta Sans (UI/Body), JetBrains Mono (Tabular Data) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Custom CSS with filemtime cache-buster for production performance -->
+    <!-- Custom CSS with filemtime cache-buster -->
     <?php
     $cssPath = __DIR__ . '/../assets/css/style.css';
-    $cssVer = file_exists($cssPath) ? (string)filemtime($cssPath) : '1.0';
+    $cssVer = file_exists($cssPath) ? (string)filemtime($cssPath) : '2.0';
     ?>
     <link rel="stylesheet" href="<?= sanitize($basePath) ?>/assets/css/style.css?v=<?= $cssVer ?>">
 
@@ -37,5 +37,9 @@ $pageTitle = $pageTitle ?? "Nature's Touch Connect";
 </head>
 <?php
 $isPosPage = str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/pos/');
+$isLoginPage = str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/auth/login.php');
+$bodyClasses = [];
+if ($isPosPage) $bodyClasses[] = 'is-pos-page';
+if ($isLoginPage) $bodyClasses[] = 'is-login-page';
 ?>
-<body class="<?= $isPosPage ? 'is-pos-page' : '' ?>">
+<body class="<?= implode(' ', $bodyClasses) ?>">

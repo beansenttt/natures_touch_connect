@@ -18,13 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errorMsg = "Invalid CSRF token.";
     } else {
         $action = $_POST['action'] ?? '';
-        
+
         if ($action === 'add') {
             $username = trim($_POST['username'] ?? '');
             $fullName = trim($_POST['full_name'] ?? '');
             $password = $_POST['password'] ?? '';
             $role = $_POST['role'] ?? 'cashier';
-            
+
             if (!preg_match('/^[a-zA-Z0-9_]{3,50}$/', $username)) {
                 $errorMsg = "Username must be 3-50 alphanumeric characters.";
             } elseif (strlen($password) < 8) {
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $fullName = trim($_POST['full_name'] ?? '');
             $password = $_POST['password'] ?? '';
             $role = $_POST['role'] ?? 'cashier';
-            
+
             if (empty($fullName)) {
                 $errorMsg = "Full name is required.";
             } elseif (!in_array($role, ['admin', 'cashier'])) {
@@ -112,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($action === 'toggle_status') {
             $id = (int)($_POST['user_id'] ?? 0);
-            
+
             if ($id === (int)$_SESSION['user_id']) {
                 $errorMsg = "You cannot deactivate your own account.";
             } elseif ($id > 0) {
@@ -151,83 +151,148 @@ require_once __DIR__ . '/../includes/header.php';
 require_once __DIR__ . '/../includes/navbar.php';
 ?>
 
+<?php
+$staffTotalCount = count($users);
+$staffActiveCount = 0;
+$staffAdminCount = 0;
+$staffCashierCount = 0;
+foreach ($users as $uSummary) {
+    if (!empty($uSummary['is_active'])) $staffActiveCount++;
+    if (($uSummary['role'] ?? '') === 'admin') {
+        $staffAdminCount++;
+    } else {
+        $staffCashierCount++;
+    }
+}
+?>
 <div class="container-fluid px-0">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="admin-page-header admin-anim-1 d-flex flex-column flex-md-row justify-content-between align-items-md-center">
         <div>
-            <h2 class="h3 fw-bold text-nt-dark mb-1">Staff Accounts</h2>
-            <p class="text-muted small mb-0">Manage cashier and admin accounts, permissions, and security credentials.</p>
+            <h2 class="mb-1">Staff Accounts</h2>
+            <p class="text-nt-muted small mb-0">
+                <span class="admin-live-dot" aria-hidden="true"></span><?= $staffActiveCount ?> active of <?= $staffTotalCount ?> team member<?= $staffTotalCount === 1 ? '' : 's' ?> &bull; Role &amp; credential controls
+            </p>
         </div>
-        <div class="mt-3 mt-md-0">
-            <button class="btn btn-garden shadow-sm" data-bs-toggle="modal" data-bs-target="#addStaffModal">
-                <i class="bi bi-person-plus me-1"></i> Add Staff Member
+        <div class="mt-3 mt-md-0 d-grid d-sm-flex">
+            <button type="button" class="btn btn-garden btn-sm shadow-xs d-inline-flex align-items-center justify-content-center gap-1" data-bs-toggle="modal" data-bs-target="#addStaffModal">
+                <i class="bi bi-person-plus"></i><span>Add Staff Member</span>
             </button>
         </div>
     </div>
 
+    <!-- Staff Summary Strip -->
+    <div class="row g-3 mb-4">
+        <div class="col-4 col-md-4 admin-anim-1">
+            <div class="staff-stat-card">
+                <div class="staff-stat-icon staff-stat-primary"><i class="bi bi-people-fill"></i></div>
+                <div>
+                    <div class="staff-stat-label">Total Staff</div>
+                    <div class="staff-stat-value font-monospace tabular-nums"><?= $staffTotalCount ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-4 col-md-4 admin-anim-2">
+            <div class="staff-stat-card">
+                <div class="staff-stat-icon staff-stat-gold"><i class="bi bi-shield-fill-check"></i></div>
+                <div>
+                    <div class="staff-stat-label">Admins</div>
+                    <div class="staff-stat-value font-monospace tabular-nums"><?= $staffAdminCount ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-4 col-md-4 admin-anim-3">
+            <div class="staff-stat-card">
+                <div class="staff-stat-icon staff-stat-sage"><i class="bi bi-person-badge-fill"></i></div>
+                <div>
+                    <div class="staff-stat-label">Cashiers</div>
+                    <div class="staff-stat-value font-monospace tabular-nums"><?= $staffCashierCount ?></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Staff Table -->
-    <div class="card card-garden shadow-sm border mobile-card-wrapper">
+    <div class="card card-garden mobile-card-wrapper admin-anim-4">
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover table-garden mb-0" id="staffTable">
+                <table class="table table-garden table-hover align-middle mb-0" id="staffTable">
                     <thead>
                         <tr>
-                            <th class="px-4 py-3">#</th>
-                            <th class="py-3">Username</th>
-                            <th class="py-3">Full Name</th>
-                            <th class="py-3">Role</th>
-                            <th class="py-3">Status</th>
-                            <th class="py-3">Last Login</th>
-                            <th class="py-3">Created</th>
-                            <th class="px-4 py-3 text-end">Actions</th>
+                            <th class="ps-4">#</th>
+                            <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Last Login</th>
+                            <th>Created</th>
+                            <th class="pe-4 text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php $count = 1; foreach ($users as $user): ?>
+                        <?php $count = 1; foreach ($users as $user):
+                            $nameWords = explode(' ', trim((string)$user['full_name']));
+                            $initials = '';
+                            foreach ($nameWords as $nw) {
+                                if ($nw !== '') {
+                                    $initials .= mb_substr($nw, 0, 1);
+                                    if (mb_strlen($initials) >= 2) break;
+                                }
+                            }
+                            $initials = strtoupper($initials ?: 'U');
+                            $isAdminRole = ($user['role'] === 'admin');
+                        ?>
                         <tr class="staff-row">
-                            <td class="staff-td-num px-4 align-middle"><?= $count++ ?></td>
-                            <td class="staff-td-user align-middle fw-bold"><?= sanitize($user['username']) ?></td>
-                            <td class="staff-td-name align-middle"><?= sanitize($user['full_name']) ?></td>
+                            <td class="staff-td-num ps-4 align-middle text-nt-muted font-monospace"><?= $count++ ?></td>
+                            <td class="staff-td-user align-middle">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="staff-monogram <?= $isAdminRole ? 'role-admin' : 'role-cashier' ?>" aria-hidden="true"><?= sanitize($initials) ?></span>
+                                    <span class="fw-bold text-nt-dark font-monospace">@<?= sanitize($user['username']) ?></span>
+                                </div>
+                            </td>
+                            <td class="staff-td-name align-middle fw-semibold text-nt-dark"><?= sanitize($user['full_name']) ?></td>
                             <td class="staff-td-role align-middle">
-                                <?php if ($user['role'] === 'admin'): ?>
-                                    <span class="badge bg-success">Admin</span>
+                                <?php if ($isAdminRole): ?>
+                                    <span class="badge nt-badge-gold rounded-pill"><i class="bi bi-shield-fill me-1"></i>Admin</span>
                                 <?php else: ?>
-                                    <span class="badge" style="background-color: var(--nt-secondary);">Cashier</span>
+                                    <span class="badge nt-badge-sage rounded-pill"><i class="bi bi-person-badge me-1"></i>Cashier</span>
                                 <?php endif; ?>
                             </td>
                             <td class="staff-td-status align-middle">
                                 <?php if ($user['is_active']): ?>
-                                    <span class="badge bg-success">Active</span>
+                                    <span class="badge badge-available">Active</span>
                                 <?php else: ?>
-                                    <span class="badge bg-danger">Inactive</span>
+                                    <span class="badge nt-badge-danger rounded-pill">Inactive</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="staff-td-login align-middle text-muted small">
+                            <td class="staff-td-login align-middle text-nt-muted small font-monospace tabular-nums">
                                 <?= $user['last_login'] ? date('M j, Y h:i A', strtotime($user['last_login'])) : 'Never' ?>
                             </td>
-                            <td class="staff-td-created align-middle text-muted small">
+                            <td class="staff-td-created align-middle text-nt-muted small font-monospace tabular-nums">
                                 <?= date('M j, Y', strtotime($user['created_at'])) ?>
                             </td>
-                            <td class="staff-td-actions px-4 align-middle text-end">
-                                <button class="btn btn-sm btn-outline-primary me-1" 
+                            <td class="staff-td-actions pe-4 align-middle text-end">
+                                <button type="button" class="btn btn-sm btn-outline-garden-dark me-1 edit-btn"
                                         onclick="editStaff(this)"
                                         data-id="<?= $user['id'] ?>"
                                         data-username="<?= sanitize($user['username']) ?>"
                                         data-fullname="<?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?>"
-                                        data-role="<?= $user['role'] ?>">
+                                        data-role="<?= $user['role'] ?>"
+                                        title="Edit Staff Member" aria-label="Edit <?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                
+
                                 <?php if ((int)$user['id'] !== (int)$_SESSION['user_id']): ?>
-                                    <button class="btn btn-sm <?= $user['is_active'] ? 'btn-outline-danger' : 'btn-outline-success' ?>" 
+                                    <button type="button" class="btn btn-sm <?= $user['is_active'] ? 'btn-outline-danger' : 'btn-outline-success' ?>"
                                             data-id="<?= (int)$user['id'] ?>"
                                             data-fullname="<?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?>"
                                             data-active="<?= $user['is_active'] ? '1' : '0' ?>"
                                             onclick="handleToggleStatus(this)"
-                                            title="<?= $user['is_active'] ? 'Deactivate' : 'Activate' ?>">
+                                            title="<?= $user['is_active'] ? 'Deactivate' : 'Activate' ?>"
+                                            aria-label="<?= $user['is_active'] ? 'Deactivate' : 'Activate' ?> <?= htmlspecialchars($user['full_name'], ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="bi <?= $user['is_active'] ? 'bi-person-x' : 'bi-person-check' ?>"></i>
                                     </button>
                                 <?php else: ?>
-                                    <button class="btn btn-sm btn-outline-secondary disabled" title="Cannot modify own status">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary disabled" title="Cannot modify own status" aria-label="Cannot modify own status">
                                         <i class="bi bi-person-slash"></i>
                                     </button>
                                 <?php endif; ?>
@@ -236,7 +301,7 @@ require_once __DIR__ . '/../includes/navbar.php';
                         <?php endforeach; ?>
                         <?php if (empty($users)): ?>
                             <tr>
-                                <td colspan="8" class="text-center py-4 text-muted">No staff found.</td>
+                                <td colspan="8" class="text-center py-5 text-nt-muted">No staff found.</td>
                             </tr>
                         <?php endif; ?>
                     </tbody>
@@ -250,18 +315,18 @@ require_once __DIR__ . '/../includes/navbar.php';
 <div class="modal fade" id="addStaffModal" tabindex="-1" aria-labelledby="addStaffModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header" style="background-color: var(--nt-primary); color: white;">
-                <h5 class="modal-title" id="addStaffModalLabel">Add Staff Member</h5>
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="addStaffModalLabel"><i class="bi bi-person-plus me-2 text-nt-gold"></i>Add Staff Member</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="" id="addStaffForm">
                 <?= csrfInputField() ?>
                 <input type="hidden" name="action" value="add">
-                <div class="modal-body">
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
                         <label for="addUsername" class="form-label">Username</label>
                         <input type="text" class="form-control" id="addUsername" name="username" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9_]+">
-                        <div class="form-text">Alphanumeric and underscores only, 3-50 characters.</div>
+                        <div class="form-text">Alphanumeric and underscores only, 3&ndash;50 characters.</div>
                     </div>
                     <div class="mb-3">
                         <label for="addFullName" class="form-label">Full Name</label>
@@ -269,14 +334,14 @@ require_once __DIR__ . '/../includes/navbar.php';
                     </div>
                     <div class="mb-3">
                         <label for="addPassword" class="form-label">Password</label>
-                        <input type="password" class="form-control" id="addPassword" name="password" required minlength="8">
+                        <input type="password" class="form-control" id="addPassword" name="password" required minlength="8" autocomplete="new-password">
                     </div>
                     <div class="mb-3">
                         <label for="addConfirmPassword" class="form-label">Confirm Password</label>
-                        <input type="password" class="form-control" id="addConfirmPassword" required minlength="8">
+                        <input type="password" class="form-control" id="addConfirmPassword" required minlength="8" autocomplete="new-password">
                         <div class="invalid-feedback">Passwords do not match.</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label for="addRole" class="form-label">Role</label>
                         <select class="form-select" id="addRole" name="role" required>
                             <option value="cashier" selected>Cashier</option>
@@ -285,8 +350,8 @@ require_once __DIR__ . '/../includes/navbar.php';
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-garden">Add Staff Member</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-garden btn-sm">Add Staff Member</button>
                 </div>
             </form>
         </div>
@@ -297,18 +362,18 @@ require_once __DIR__ . '/../includes/navbar.php';
 <div class="modal fade" id="editStaffModal" tabindex="-1" aria-labelledby="editStaffModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <div class="modal-header" style="background-color: var(--nt-primary); color: white;">
-                <h5 class="modal-title" id="editStaffModalLabel">Edit Staff Member</h5>
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="editStaffModalLabel"><i class="bi bi-pencil-square me-2 text-nt-gold"></i>Edit Staff Member</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" action="">
                 <?= csrfInputField() ?>
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="user_id" id="editUserId">
-                <div class="modal-body">
+                <div class="modal-body p-4 bg-warm-surface">
                     <div class="mb-3">
                         <label for="editUsername" class="form-label">Username</label>
-                        <input type="text" class="form-control" id="editUsername" readonly disabled>
+                        <input type="text" class="form-control bg-parchment font-monospace" id="editUsername" readonly disabled>
                         <div class="form-text">Username cannot be changed.</div>
                     </div>
                     <div class="mb-3">
@@ -317,10 +382,10 @@ require_once __DIR__ . '/../includes/navbar.php';
                     </div>
                     <div class="mb-3">
                         <label for="editPassword" class="form-label">New Password</label>
-                        <input type="password" class="form-control" id="editPassword" name="password" minlength="8">
+                        <input type="password" class="form-control" id="editPassword" name="password" minlength="8" autocomplete="new-password">
                         <div class="form-text">Leave blank to keep current password. Minimum 8 characters.</div>
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-2">
                         <label for="editRole" class="form-label">Role</label>
                         <select class="form-select" id="editRole" name="role" required>
                             <option value="cashier">Cashier</option>
@@ -329,8 +394,8 @@ require_once __DIR__ . '/../includes/navbar.php';
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-garden">Update Staff</button>
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-garden btn-sm">Update Staff</button>
                 </div>
             </form>
         </div>
@@ -357,7 +422,7 @@ require_once __DIR__ . '/../includes/navbar.php';
             });
         });
     <?php endif; ?>
-    
+
     <?php if ($errorMsg): ?>
         document.addEventListener('DOMContentLoaded', function() {
             Swal.fire({
@@ -372,7 +437,7 @@ require_once __DIR__ . '/../includes/navbar.php';
     document.getElementById('addStaffForm').addEventListener('submit', function(e) {
         const pwd = document.getElementById('addPassword').value;
         const confirm = document.getElementById('addConfirmPassword').value;
-        
+
         if (pwd !== confirm) {
             e.preventDefault();
             document.getElementById('addConfirmPassword').classList.add('is-invalid');
@@ -388,7 +453,7 @@ require_once __DIR__ . '/../includes/navbar.php';
         document.getElementById('editFullName').value = button.getAttribute('data-fullname');
         document.getElementById('editRole').value = button.getAttribute('data-role');
         document.getElementById('editPassword').value = '';
-        
+
         var editModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('editStaffModal'));
         editModal.show();
     }
@@ -411,14 +476,14 @@ require_once __DIR__ . '/../includes/navbar.php';
     function toggleStatus(userId, name, isActive) {
         const actionText = isActive ? 'deactivate' : 'activate';
         const newStatus = isActive ? 'inactive' : 'active';
-        
+
         Swal.fire({
             title: `Are you sure?`,
             html: `You are about to <strong>${actionText}</strong> ${escapeHtml(name)}'s account.`,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: isActive ? '#dc3545' : '#198754',
-            cancelButtonColor: '#6c757d',
+            confirmButtonColor: isActive ? '#B83232' : '#1E6B45',
+            cancelButtonColor: '#5A655C',
             confirmButtonText: `Yes, ${actionText} it!`
         }).then((result) => {
             if (result.isConfirmed) {
