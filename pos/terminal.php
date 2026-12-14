@@ -94,11 +94,22 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
     <!-- LEFT PANEL -->
     <div class="pos-left-panel" id="posLeftPanel">
       <!-- .pos-left-header -->
-      <div class="pos-left-header d-flex justify-content-between align-items-center">
+      <div class="pos-left-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
         <div class="d-flex align-items-center gap-2">
           <h5 class="mb-0 fw-bold font-heading text-nt-dark"><i class="bi bi-grid-3x3-gap-fill me-2 text-nt-primary"></i>Menu Items</h5>
         </div>
-        <span class="text-nt-muted small d-none d-sm-inline font-monospace tabular-nums" id="posHeaderDateTime"><?php echo date('F j, Y &bull; h:i A'); ?></span>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-garden-dark py-1 px-2 d-inline-flex align-items-center gap-1 rounded-pill" id="btnOpenHeldOrders" title="View Held / Parked Orders">
+            <i class="bi bi-pause-circle"></i>
+            <span class="d-none d-sm-inline">Held</span>
+            <span class="badge bg-nt-primary rounded-pill tabular-nums" id="heldOrdersBadge" style="font-size: 0.65rem;">0</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-garden-dark py-1 px-2 d-inline-flex align-items-center gap-1 rounded-pill" id="btnOpenRecentOrders" title="Recent Orders — Reprint or Void">
+            <i class="bi bi-receipt-cutoff"></i>
+            <span class="d-none d-sm-inline">Orders</span>
+          </button>
+          <span class="text-nt-muted small d-none d-xl-inline font-monospace tabular-nums" id="posHeaderDateTime"><?php echo date('F j, Y &bull; h:i A'); ?></span>
+        </div>
       </div>
       <!-- .pos-left-filters -->
       <div class="pos-left-filters">
@@ -135,6 +146,19 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
         <h5 class="mb-0 fw-bold font-heading text-nt-dark"><i class="bi bi-cart3 me-2 text-nt-primary"></i>Current Order</h5>
         <span class="badge rounded-pill bg-nt-primary px-3 py-1 tabular-nums" id="orderCountBadge">0</span>
       </div>
+      <!-- Order Service Type & Table Bar -->
+      <div class="pos-order-meta-bar px-3 py-2 border-bottom bg-warm-surface d-flex align-items-center justify-content-between gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Order Type">
+          <input type="radio" class="btn-check" name="order_type" id="orderTypeDineIn" value="dine_in" checked>
+          <label class="btn btn-outline-garden-dark py-1 px-2 small fw-semibold" for="orderTypeDineIn"><i class="bi bi-shop me-1"></i>Dine-In</label>
+          <input type="radio" class="btn-check" name="order_type" id="orderTypeTakeOut" value="take_out">
+          <label class="btn btn-outline-garden-dark py-1 px-2 small fw-semibold" for="orderTypeTakeOut"><i class="bi bi-bag me-1"></i>Take-Out</label>
+        </div>
+        <div class="input-group input-group-sm" style="max-width: 130px;">
+          <span class="input-group-text py-0 px-2 small"><i class="bi bi-hash"></i></span>
+          <input type="text" class="form-control form-control-sm py-1" id="posTableNumber" placeholder="Table #" maxlength="20" aria-label="Table number or guest name">
+        </div>
+      </div>
       <!-- .pos-cart-scroll -->
       <div class="pos-cart-scroll" id="posCartList">
         <div class="pos-empty-state">
@@ -145,11 +169,38 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
       </div>
       <!-- .pos-right-footer -->
       <div class="pos-right-footer">
+        <!-- Structured Discount Strip -->
+        <div class="pos-discount-area px-3 pt-2 pb-1 border-bottom" style="border-color: var(--nt-border-subtle) !important;">
+          <div class="d-flex align-items-center justify-content-between gap-1 flex-wrap mb-1">
+            <span class="small fw-semibold text-nt-muted"><i class="bi bi-tag me-1 text-nt-primary"></i>Discount</span>
+            <div class="btn-group btn-group-sm pos-discount-pills" role="group" aria-label="Discount type">
+              <button type="button" class="btn btn-xs btn-garden active" data-discount-type="none">None</button>
+              <button type="button" class="btn btn-xs btn-outline-garden-dark" data-discount-type="senior">SC 20%</button>
+              <button type="button" class="btn btn-xs btn-outline-garden-dark" data-discount-type="pwd">PWD 20%</button>
+              <button type="button" class="btn btn-xs btn-outline-garden-dark" data-discount-type="promo">10%</button>
+              <button type="button" class="btn btn-xs btn-outline-garden-dark" data-discount-type="custom">Custom</button>
+            </div>
+          </div>
+          <div id="posDiscountDetailsRow" class="row g-1 mt-1 mb-1" style="display: none;">
+            <div class="col-12" id="posDiscountIdWrap" style="display: none;">
+              <input type="text" class="form-control form-control-sm" id="posDiscountIdRef" placeholder="Senior / PWD ID # or Promo Code (optional)" maxlength="64">
+            </div>
+            <div class="col-5" id="posDiscountModeWrap" style="display: none;">
+              <select class="form-select form-select-sm" id="posDiscountMode" aria-label="Custom discount mode">
+                <option value="amount">Fixed (₱)</option>
+                <option value="percent">Percent (%)</option>
+              </select>
+            </div>
+            <div class="col-7" id="posDiscountValWrap" style="display: none;">
+              <input type="number" class="form-control form-control-sm font-monospace text-end" id="posDiscountValue" min="0" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+        </div>
         <!-- .pos-totals-area -->
         <div class="pos-totals-area">
           <div class="pos-total-row"><span>Subtotal</span><span id="posSubtotal">₱0.00</span></div>
           <div class="pos-total-row"><span>Tax (0%)</span><span id="posTax">₱0.00</span></div>
-          <div class="pos-total-row"><span>Discount</span><span id="posDiscount">₱0.00</span></div>
+          <div class="pos-total-row"><span id="posDiscountLabel">Discount</span><span id="posDiscount">₱0.00</span></div>
           <div class="pos-total-row grand"><span class="pos-grand-total-label">TOTAL</span><span id="posTotal">₱0.00</span></div>
         </div>
         <!-- .pos-payment-area -->
@@ -169,7 +220,7 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                 <div class="input-group input-group-sm">
                   <span class="input-group-text fw-bold">₱</span>
                   <label for="cashTendered" class="visually-hidden">Cash tendered amount</label>
-                  <input type="number" class="form-control form-control-sm text-end font-monospace tabular-nums fw-semibold" id="cashTendered" min="0" step="0.01" placeholder="Cash tendered (0.00)">
+                  <input type="number" class="form-control form-control-sm text-end font-monospace tabular-nums fw-semibold" id="cashTendered" min="0" step="0.01" placeholder="Tendered (0.00)">
                 </div>
               </div>
               <div class="col-5 text-end">
@@ -180,11 +231,21 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
               </div>
             </div>
           </div>
+          <div id="gcashInputContainer" style="display: none;">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text fw-semibold"><i class="bi bi-upc-scan me-1 text-nt-primary"></i>Ref #</span>
+              <input type="text" class="form-control form-control-sm font-monospace" id="gcashRefNumber" placeholder="GCash Ref # (optional)" maxlength="64">
+            </div>
+          </div>
         </div>
         <!-- .pos-action-area -->
         <div class="pos-action-area d-flex gap-2">
-          <button type="button" class="btn btn-outline-danger btn-sm px-3 d-flex align-items-center justify-content-center" id="clearCartBtn" title="Clear Cart" aria-label="Clear Cart">
+          <button type="button" class="btn btn-outline-danger btn-sm px-2 d-flex align-items-center justify-content-center" id="clearCartBtn" title="Clear Cart" aria-label="Clear Cart">
             <i class="bi bi-trash fs-6"></i>
+          </button>
+          <button type="button" class="btn btn-outline-garden-dark btn-sm px-2 d-flex align-items-center justify-content-center gap-1" id="holdOrderBtn" title="Hold / Park Current Order" aria-label="Hold Order">
+            <i class="bi bi-pause-circle fs-6"></i>
+            <span class="d-none d-sm-inline small fw-semibold">Hold</span>
           </button>
           <button type="button" class="btn btn-garden flex-grow-1 py-2 fw-bold d-flex align-items-center justify-content-center gap-2" id="checkoutBtn" disabled>
             <i class="bi bi-check-circle-fill"></i>
@@ -248,6 +309,11 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                         <span class="text-nt-muted">Cashier:</span>
                         <span id="receiptCashier" class="fw-semibold"></span>
                     </div>
+                    <div class="d-flex justify-content-between small text-start mt-1">
+                        <span class="text-nt-muted">Service:</span>
+                        <span id="receiptServiceMeta" class="fw-semibold">Dine-In</span>
+                    </div>
+                    <div id="receiptStatusBanner" class="mt-2 py-1 px-2 rounded small fw-bold text-uppercase" style="display: none; background: var(--nt-danger-tint); color: var(--nt-danger); border: 1px dashed var(--nt-danger);"></div>
                 </div>
 
                 <table class="table table-sm table-borderless small mb-3">
@@ -273,7 +339,7 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                         <span id="receiptTax" class="font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between mb-2">
-                        <span class="text-nt-muted">Discount:</span>
+                        <span class="text-nt-muted" id="receiptDiscountLabel">Discount:</span>
                         <span id="receiptDiscount" class="font-monospace"></span>
                     </div>
                     <div class="d-flex justify-content-between fw-bold fs-6 receipt-divider pt-2 mb-3">
@@ -287,6 +353,10 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                         <span id="receiptPaymentMethodLabel" class="text-nt-muted">Cash Tendered:</span>
                         <span id="receiptTendered" class="font-monospace"></span>
                     </div>
+                    <div class="d-flex justify-content-between mb-1" id="receiptPaymentRefRow" style="display: none !important;">
+                        <span class="text-nt-muted">GCash Ref #:</span>
+                        <span id="receiptPaymentRef" class="font-monospace fw-semibold"></span>
+                    </div>
                     <div class="d-flex justify-content-between fw-bold">
                         <span>Change:</span>
                         <span id="receiptChange" class="font-monospace"></span>
@@ -298,9 +368,154 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
                     <span class="fw-semibold">Sip Happy, Live Fresh</span>
                 </div>
             </div>
-            <div class="modal-footer justify-content-between">
+            <div class="modal-footer justify-content-between flex-wrap gap-2">
                 <button type="button" class="btn btn-outline-garden-dark btn-sm" id="newOrderBtn">New Order</button>
-                <button type="button" class="btn btn-garden btn-sm" id="printReceiptBtn"><i class="bi bi-printer me-1"></i>Print</button>
+                <div class="d-flex align-items-center gap-1">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Thermal paper width">
+                        <button type="button" class="btn btn-outline-secondary btn-xs active" id="btnPaper80" onclick="setReceiptPaperWidth('80mm')">80mm</button>
+                        <button type="button" class="btn btn-outline-secondary btn-xs" id="btnPaper58" onclick="setReceiptPaperWidth('58mm')">58mm</button>
+                    </div>
+                    <button type="button" class="btn btn-garden btn-sm" id="printReceiptBtn"><i class="bi bi-printer me-1"></i>Print</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ITEM NOTE / MODIFIER MODAL -->
+<div class="modal fade" id="posItemNoteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header py-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0"><i class="bi bi-chat-left-text me-1 text-nt-gold"></i>Item Modifiers</h6>
+                    <small class="text-white-50" id="posNoteItemName"></small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-warm-surface">
+                <input type="hidden" id="posNoteItemKey">
+                <div class="d-flex flex-wrap gap-1 mb-3" id="posNoteQuickChips">
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="Less Ice">Less Ice</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="No Ice">No Ice</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="50% Sugar">50% Sugar</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="Less Sweet">Less Sweet</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="Extra Shot">Extra Shot</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="Hot">Hot</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="No Veggies">No Veggies</button>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill pos-chip-btn" data-chip="Separate Sauce">Separate Sauce</button>
+                </div>
+                <label for="posNoteTextInput" class="form-label small fw-semibold">Custom Instruction</label>
+                <input type="text" class="form-control form-control-sm" id="posNoteTextInput" placeholder="e.g. Less ice, extra sauce..." maxlength="160">
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearItemNote">Clear</button>
+                <button type="button" class="btn btn-garden btn-sm" id="btnSaveItemNote">Save Note</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- HELD / PARKED ORDERS MODAL -->
+<div class="modal fade" id="heldOrdersModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-pause-circle me-2 text-nt-gold"></i>Held / Parked Orders</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-warm-surface" id="heldOrdersList">
+                <div class="text-center py-4 text-nt-muted small">No parked orders right now.</div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- RECENT ORDERS MODAL (REPRINT & VOID / REFUND) -->
+<div class="modal fade" id="recentOrdersModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header nt-modal-header-wood">
+                <h6 class="modal-title fw-bold"><i class="bi bi-receipt-cutoff me-2 text-nt-gold"></i>Recent Orders &mdash; Reprint / Void</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-warm-surface">
+                <div class="input-group input-group-sm mb-3">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" id="recentOrderSearch" placeholder="Search by Order Ref, Table #, or GCash Ref...">
+                    <button type="button" class="btn btn-garden" id="btnSearchRecentOrders">Search</button>
+                </div>
+                <div class="table-responsive rounded-3 border bg-white">
+                    <table class="table table-garden table-hover table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Service / Pay</th>
+                                <th>Status</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentOrdersBody">
+                            <tr><td colspan="5" class="text-center py-4 text-nt-muted small">Loading recent orders...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ADMIN-APPROVED VOID / REFUND MODAL -->
+<div class="modal fade" id="voidOrderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header" style="background: var(--nt-danger); color: #fff;">
+                <h6 class="modal-title fw-bold"><i class="bi bi-shield-exclamation me-2"></i>Void / Refund Order</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 bg-warm-surface">
+                <input type="hidden" id="voidOrderId">
+                <div class="alert alert-warning py-2 px-3 small mb-3">
+                    <strong id="voidOrderRefLabel" class="font-monospace"></strong> &bull; <span id="voidOrderAmountLabel" class="fw-bold font-monospace"></span><br>
+                    Tracked inventory items will be automatically restored once confirmed.
+                </div>
+                <div class="mb-3">
+                    <label for="voidTypeSelect" class="form-label small fw-semibold">Action Type *</label>
+                    <select class="form-select form-select-sm" id="voidTypeSelect">
+                        <option value="voided">Void Order (Mistake / Cancelled)</option>
+                        <option value="refunded">Refund Order (Returned to Customer)</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="voidReasonInput" class="form-label small fw-semibold">Reason *</label>
+                    <input type="text" class="form-control form-control-sm" id="voidReasonInput" placeholder="e.g. Wrong drink punched, customer cancelled" maxlength="255" required>
+                </div>
+                <?php if (($_SESSION['role'] ?? 'cashier') !== 'admin'): ?>
+                <div class="p-3 rounded-3 border bg-white">
+                    <div class="small fw-bold text-nt-dark mb-2"><i class="bi bi-shield-lock me-1 text-nt-primary"></i>Administrator Approval Required</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <input type="text" class="form-control form-control-sm" id="voidAdminUser" placeholder="Admin username">
+                        </div>
+                        <div class="col-6">
+                            <input type="password" class="form-control form-control-sm" id="voidAdminPass" placeholder="Admin password">
+                        </div>
+                    </div>
+                    <div class="text-center text-nt-muted small my-1">&mdash; or &mdash;</div>
+                    <input type="text" class="form-control form-control-sm font-monospace" id="voidAdminRfid" placeholder="Admin RFID UID (e.g. 33 50 70 21)">
+                </div>
+                <?php endif; ?>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnConfirmVoidOrder"><i class="bi bi-check-lg me-1"></i>Confirm Void / Refund</button>
             </div>
         </div>
     </div>
@@ -311,9 +526,10 @@ ob_start();
 ?>
 <script>
     const POS_CONFIG = {
-        csrfToken: <?= json_encode($csrf_token) ?>,
-        cashierName: <?= json_encode($_SESSION['full_name'] ?? 'Unknown Cashier') ?>,
-        basePath: <?= json_encode($basePath) ?>,
+        csrfToken: <?= safeJsonForHtml($csrf_token) ?>,
+        cashierName: <?= safeJsonForHtml($_SESSION['full_name'] ?? 'Unknown Cashier') ?>,
+        userRole: <?= safeJsonForHtml($_SESSION['role'] ?? 'cashier') ?>,
+        basePath: <?= safeJsonForHtml($basePath) ?>,
         cashierId: <?= (int)($_SESSION['user_id'] ?? 0) ?>
     };
 </script>

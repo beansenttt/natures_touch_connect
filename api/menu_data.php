@@ -4,6 +4,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/rate_limiter.php';
+require_once __DIR__ . '/../config/inventory.php';
 
 sendSecurityHeaders();
 
@@ -11,6 +12,7 @@ checkRateLimit('api_menu_data', 100, 60);
 
 try {
     $pdo = Database::getInstance();
+    ensureEnhancedSchema($pdo);
 
     $category = isset($_GET['category']) ? (int)$_GET['category'] : 0;
     $available_only = isset($_GET['available_only']) ? (int)$_GET['available_only'] : 1;
@@ -20,7 +22,9 @@ try {
     }
     $available_only = ($available_only === 1) ? 1 : 0;
 
-    $sql = "SELECT mi.id, mi.category_id, mi.name, mi.description, mi.price, mi.is_available, mi.is_deleted, mi.image_url, mi.created_at, mi.updated_at, c.name as category_name
+    $sql = "SELECT mi.id, mi.category_id, mi.name, mi.description, mi.price, mi.is_available, mi.is_deleted,
+                   mi.is_featured, mi.track_stock, mi.stock_qty, mi.low_stock_threshold,
+                   mi.image_url, mi.created_at, mi.updated_at, c.name as category_name
             FROM menu_items mi
             JOIN categories c ON mi.category_id = c.id
             WHERE mi.is_deleted = 0";
@@ -84,6 +88,10 @@ try {
             'price' => (float)$item['price'],
             'is_available' => (int)$item['is_available'],
             'is_deleted' => (int)$item['is_deleted'],
+            'is_featured' => (int)($item['is_featured'] ?? 0),
+            'track_stock' => (int)($item['track_stock'] ?? 0),
+            'stock_qty' => (int)($item['stock_qty'] ?? 0),
+            'low_stock_threshold' => (int)($item['low_stock_threshold'] ?? 5),
             'image_url' => $item['image_url'] ? (string)$item['image_url'] : null,
             'category_name' => (string)$item['category_name'],
             'variants' => $variants,

@@ -4,6 +4,7 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/rate_limiter.php';
+require_once __DIR__ . '/../config/inventory.php';
 
 sendSecurityHeaders();
 
@@ -49,7 +50,7 @@ if ($idempotencyKey !== '' && preg_match('/^[a-zA-Z0-9_-]{16,64}$/', $idempotenc
  */
 function buildExistingOrderReceipt(PDO $pdo, array $orderRow): array {
     $oiStmt = $pdo->prepare("
-        SELECT menu_item_id, variant_id, size_label, item_name, unit_price, quantity, line_total
+        SELECT menu_item_id, variant_id, size_label, item_name, unit_price, quantity, line_total, item_notes
         FROM order_items
         WHERE order_id = ?
         ORDER BY id ASC
@@ -65,20 +66,29 @@ function buildExistingOrderReceipt(PDO $pdo, array $orderRow): array {
             'unit_price' => (float)$row['unit_price'],
             'quantity' => (int)$row['quantity'],
             'line_total' => (float)$row['line_total'],
+            'item_notes' => $row['item_notes'] !== null ? (string)$row['item_notes'] : null,
         ];
     }
 
     return [
+        'id' => (int)$orderRow['id'],
         'order_ref' => (string)$orderRow['order_ref'],
         'idempotency_key' => $orderRow['idempotency_key'] !== null ? (string)$orderRow['idempotency_key'] : null,
         'cashier_name' => (string)($orderRow['cashier_name'] ?? 'Staff Cashier'),
         'subtotal' => (float)$orderRow['subtotal'],
         'tax' => (float)$orderRow['tax'],
         'discount' => (float)$orderRow['discount'],
+        'discount_type' => (string)($orderRow['discount_type'] ?? 'none'),
+        'discount_id_ref' => $orderRow['discount_id_ref'] !== null ? (string)$orderRow['discount_id_ref'] : null,
         'total' => (float)$orderRow['total'],
         'payment_method' => (string)$orderRow['payment_method'],
+        'payment_reference' => $orderRow['payment_reference'] !== null ? (string)$orderRow['payment_reference'] : null,
         'amount_tendered' => (float)$orderRow['amount_tendered'],
         'change_amount' => (float)$orderRow['change_amount'],
+        'status' => (string)($orderRow['status'] ?? 'completed'),
+        'order_type' => (string)($orderRow['order_type'] ?? 'dine_in'),
+        'table_number' => $orderRow['table_number'] !== null ? (string)$orderRow['table_number'] : null,
+        'order_notes' => $orderRow['order_notes'] !== null ? (string)$orderRow['order_notes'] : null,
         'created_at' => (string)$orderRow['created_at'],
         'items' => $items,
     ];
@@ -101,9 +111,6 @@ $token = (string)($input['csrf_token'] ?? '');
 $csrfValid = validateCsrfToken($token);
 
 if (!$csrfValid) {
-    // Lost-response replay recovery: if the first checkout committed and rotated CSRF
-    // before the network dropped, the client retries with the same idempotency_key and
-    // the pre-rotation CSRF token bound to this exact session and cashier.
     $replayMeta = $_SESSION['last_checkout_replay'] ?? null;
     if (
         $idempotencyKey !== ''
@@ -115,6 +122,7 @@ if (!$csrfValid) {
     ) {
         try {
             $pdo = Database::getInstance();
+            ensureEnhancedSchema($pdo);
             $existingOrder = findOrderByIdempotencyKey($pdo, $idempotencyKey);
             if ($existingOrder !== null && ((int)$existingOrder['cashier_id'] === $userId || $userRole === 'admin')) {
                 echo json_encode([
@@ -135,10 +143,11 @@ if (!$csrfValid) {
     exit;
 }
 
-// Standard idempotency check (client has a valid/current CSRF token and retries with same key)
+// Standard idempotency check
 if ($idempotencyKey !== '') {
     try {
         $pdo = Database::getInstance();
+        ensureEnhancedSchema($pdo);
         $existingOrder = findOrderByIdempotencyKey($pdo, $idempotencyKey);
         if ($existingOrder !== null) {
             if ((int)$existingOrder['cashier_id'] !== $userId && $userRole !== 'admin') {
@@ -167,6 +176,40 @@ $items = $input['items'] ?? [];
 $payment_method = strtolower(trim((string)($input['payment_method'] ?? '')));
 $amount_tendered = isset($input['amount_tendered']) ? (float)$input['amount_tendered'] : 0.0;
 
+// Enhanced optional fields (safe defaults preserve 100% backward compatibility)
+$orderType = strtolower(trim((string)($input['order_type'] ?? 'dine_in')));
+if (!in_array($orderType, ['dine_in', 'take_out'], true)) {
+    $orderType = 'dine_in';
+}
+$tableNumber = trim((string)($input['table_number'] ?? ''));
+$tableNumber = $tableNumber !== '' ? mb_substr($tableNumber, 0, 20) : null;
+
+$orderNotes = trim((string)($input['order_notes'] ?? ''));
+$orderNotes = $orderNotes !== '' ? mb_substr($orderNotes, 0, 255) : null;
+
+$paymentReference = trim((string)($input['payment_reference'] ?? ''));
+$paymentReference = ($payment_method === 'gcash' && $paymentReference !== '')
+    ? mb_substr(preg_replace('/[^a-zA-Z0-9\-\s#]/', '', $paymentReference) ?? '', 0, 64)
+    : null;
+if ($paymentReference === '') {
+    $paymentReference = null;
+}
+
+$discountType = strtolower(trim((string)($input['discount_type'] ?? 'none')));
+if (!in_array($discountType, ['none', 'senior', 'pwd', 'promo', 'custom'], true)) {
+    $discountType = 'none';
+}
+$discountMode = strtolower(trim((string)($input['discount_mode'] ?? 'amount')));
+if (!in_array($discountMode, ['amount', 'percent'], true)) {
+    $discountMode = 'amount';
+}
+$discountValue = isset($input['discount_value']) ? (float)$input['discount_value'] : 0.0;
+if ($discountValue < 0 || !is_finite($discountValue)) {
+    $discountValue = 0.0;
+}
+$discountIdRef = trim((string)($input['discount_id_ref'] ?? ''));
+$discountIdRef = ($discountType !== 'none' && $discountIdRef !== '') ? mb_substr($discountIdRef, 0, 64) : null;
+
 if (!is_array($items) || count($items) === 0) {
     http_response_code(400);
     echo json_encode(['success' => false, 'message' => 'Cart is empty', 'new_csrf_token' => generateCsrfToken()]);
@@ -193,12 +236,19 @@ foreach ($items as $item) {
 
 try {
     $pdo = Database::getInstance();
+    ensureEnhancedSchema($pdo);
     $pdo->beginTransaction();
 
     $subtotal = 0.0;
     $orderItems = [];
+    $trackedDeductions = []; // menu_item_id => ['qty' => int, 'name' => string, 'stock_qty' => int]
 
-    $stmt = $pdo->prepare("SELECT id, name, price, is_available, is_deleted FROM menu_items WHERE id = ?");
+    $stmt = $pdo->prepare("
+        SELECT id, name, price, is_available, is_deleted, track_stock, stock_qty
+        FROM menu_items
+        WHERE id = ?
+        FOR UPDATE
+    ");
     $variantByIdStmt = $pdo->prepare("
         SELECT id, size_label, price
         FROM menu_item_variants
@@ -227,13 +277,30 @@ try {
         }
 
         $stmt->execute([$id]);
-        $dbItem = $stmt->fetch();
+        $dbItem = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$dbItem) {
             throw new Exception("Item ID $id not found.");
         }
-        if ($dbItem['is_deleted'] == 1 || $dbItem['is_available'] == 0) {
+        if ((int)$dbItem['is_deleted'] === 1 || (int)$dbItem['is_available'] === 0) {
             throw new Exception("Item '{$dbItem['name']}' is currently unavailable.");
+        }
+
+        // Accumulate stock requirements if item has stock tracking enabled
+        if ((int)($dbItem['track_stock'] ?? 0) === 1) {
+            if (!isset($trackedDeductions[$id])) {
+                $trackedDeductions[$id] = [
+                    'qty' => 0,
+                    'name' => (string)$dbItem['name'],
+                    'stock_qty' => (int)$dbItem['stock_qty'],
+                ];
+            }
+            $trackedDeductions[$id]['qty'] += $qty;
+            if ($trackedDeductions[$id]['qty'] > $trackedDeductions[$id]['stock_qty']) {
+                throw new Exception(
+                    sprintf("Insufficient stock for '%s' (only %d remaining).", $dbItem['name'], (int)$dbItem['stock_qty'])
+                );
+            }
         }
 
         $variantId = null;
@@ -264,7 +331,6 @@ try {
             $sizeLabel = (string)$variantRow['size_label'];
             $price = (float)$variantRow['price'];
         } else {
-            // Backward compatibility: if item has variants and caller omitted size, use default variant
             $defaultVariantStmt->execute([$id]);
             $defaultRow = $defaultVariantStmt->fetch(PDO::FETCH_ASSOC);
             if ($defaultRow) {
@@ -279,6 +345,9 @@ try {
             $displayName = "{$cleanBase} ({$sizeLabel})";
         }
 
+        $itemNotes = trim((string)($item['notes'] ?? $item['item_notes'] ?? ''));
+        $itemNotes = $itemNotes !== '' ? mb_substr($itemNotes, 0, 160) : null;
+
         $line_total = round($price * $qty, 2);
         $subtotal = round($subtotal + $line_total, 2);
 
@@ -289,13 +358,34 @@ try {
             'item_name' => $displayName,
             'unit_price' => $price,
             'quantity' => $qty,
-            'line_total' => $line_total
+            'line_total' => $line_total,
+            'item_notes' => $itemNotes,
         ];
     }
 
     $tax = 0.0;
     $discount = 0.0;
-    $total = round($subtotal + $tax - $discount, 2);
+    if ($discountType === 'senior' || $discountType === 'pwd') {
+        $discount = round($subtotal * 0.20, 2);
+    } elseif ($discountType === 'promo') {
+        $discount = round($subtotal * 0.10, 2);
+    } elseif ($discountType === 'custom') {
+        if ($discountMode === 'percent') {
+            $pct = min(100.0, max(0.0, $discountValue));
+            $discount = round($subtotal * ($pct / 100.0), 2);
+        } else {
+            $discount = round(min($subtotal, max(0.0, $discountValue)), 2);
+        }
+    }
+    if ($discount <= 0.0) {
+        $discount = 0.0;
+        if ($discountType === 'custom') {
+            $discountType = 'none';
+            $discountIdRef = null;
+        }
+    }
+
+    $total = round(max(0.0, $subtotal + $tax - $discount), 2);
 
     if ($payment_method === 'cash' && round($amount_tendered, 2) < $total) {
         throw new Exception("Amount tendered is insufficient.");
@@ -306,7 +396,7 @@ try {
     }
 
     $change = round($amount_tendered - $total, 2);
-    if ($change < 0) $change = 0;
+    if ($change < 0) $change = 0.0;
 
     $datePrefix = date('Ymd');
     $uniqueSuffix = strtoupper(bin2hex(random_bytes(4)));
@@ -314,8 +404,13 @@ try {
     $cashier_id = $userId;
 
     $insertOrderStmt = $pdo->prepare("
-        INSERT INTO orders (order_ref, idempotency_key, cashier_id, subtotal, tax, discount, total, payment_method, amount_tendered, change_amount, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        INSERT INTO orders (
+            order_ref, idempotency_key, cashier_id, subtotal, tax,
+            discount, discount_type, discount_id_ref, total,
+            payment_method, payment_reference, amount_tendered, change_amount,
+            status, order_type, table_number, order_notes, created_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, NOW())
     ");
 
     $insertOrderStmt->execute([
@@ -325,17 +420,23 @@ try {
         round($subtotal, 2),
         $tax,
         $discount,
+        $discountType,
+        $discountIdRef,
         $total,
         $payment_method,
+        $paymentReference,
         $amount_tendered,
-        $change
+        $change,
+        $orderType,
+        $tableNumber,
+        $orderNotes,
     ]);
 
     $order_id = (int)$pdo->lastInsertId();
 
     $insertItemStmt = $pdo->prepare("
-        INSERT INTO order_items (order_id, menu_item_id, variant_id, size_label, item_name, unit_price, quantity, line_total)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO order_items (order_id, menu_item_id, variant_id, size_label, item_name, unit_price, quantity, line_total, item_notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     foreach ($orderItems as $oItem) {
@@ -347,8 +448,23 @@ try {
             $oItem['item_name'],
             $oItem['unit_price'],
             $oItem['quantity'],
-            $oItem['line_total']
+            $oItem['line_total'],
+            $oItem['item_notes'],
         ]);
+    }
+
+    // Deduct tracked inventory atomically inside the same transaction
+    foreach ($trackedDeductions as $menuItemId => $deductInfo) {
+        adjustMenuItemStock(
+            $pdo,
+            (int)$menuItemId,
+            -(int)$deductInfo['qty'],
+            'sale',
+            $cashier_id,
+            $order_id,
+            "POS Sale {$order_ref}",
+            false
+        );
     }
 
     $pdo->commit();
@@ -365,7 +481,17 @@ try {
     logAuditEvent(
         'POS',
         'POS_CHECKOUT',
-        sprintf("Completed POS Order %s (%d item%s) — Total: ₱%s via %s.", $order_ref, count($orderItems), count($orderItems) === 1 ? '' : 's', number_format($total, 2), strtoupper($payment_method)),
+        sprintf(
+            "Completed POS Order %s (%d item%s, %s%s) — Total: ₱%s via %s%s.",
+            $order_ref,
+            count($orderItems),
+            count($orderItems) === 1 ? '' : 's',
+            $orderType === 'take_out' ? 'Take-Out' : 'Dine-In',
+            $tableNumber ? " Table {$tableNumber}" : '',
+            number_format($total, 2),
+            strtoupper($payment_method),
+            $discount > 0 ? " (Discount: ₱" . number_format($discount, 2) . " [{$discountType}])" : ''
+        ),
         'SUCCESS',
         $order_ref,
         [
@@ -373,8 +499,14 @@ try {
             'order_ref' => $order_ref,
             'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : null,
             'subtotal' => round($subtotal, 2),
+            'discount' => $discount,
+            'discount_type' => $discountType,
+            'discount_id_ref' => $discountIdRef,
             'total' => $total,
             'payment_method' => $payment_method,
+            'payment_reference' => $paymentReference,
+            'order_type' => $orderType,
+            'table_number' => $tableNumber,
             'amount_tendered' => $amount_tendered,
             'change_amount' => $change,
             'items_count' => count($orderItems)
@@ -384,16 +516,24 @@ try {
     $new_csrf_token = generateCsrfToken();
 
     $orderData = [
+        'id' => $order_id,
         'order_ref' => $order_ref,
         'idempotency_key' => $idempotencyKey !== '' ? $idempotencyKey : null,
         'cashier_name' => $cashierName,
         'subtotal' => $subtotal,
         'tax' => $tax,
         'discount' => $discount,
+        'discount_type' => $discountType,
+        'discount_id_ref' => $discountIdRef,
         'total' => $total,
         'payment_method' => $payment_method,
+        'payment_reference' => $paymentReference,
         'amount_tendered' => $amount_tendered,
         'change_amount' => $change,
+        'status' => 'completed',
+        'order_type' => $orderType,
+        'table_number' => $tableNumber,
+        'order_notes' => $orderNotes,
         'created_at' => date('Y-m-d H:i:s'),
         'items' => $orderItems
     ];
@@ -410,7 +550,6 @@ try {
         $pdo->rollBack();
     }
 
-    // Handle race condition: concurrent duplicate idempotency_key hit UNIQUE constraint
     if ($e instanceof \PDOException && $idempotencyKey !== '' && ($e->getCode() === '23000' || str_contains($e->getMessage(), 'uq_orders_idempotency_key'))) {
         try {
             $existingOrder = findOrderByIdempotencyKey($pdo, $idempotencyKey);
