@@ -3,18 +3,24 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/../config/rate_limiter.php';
+require_once __DIR__ . '/../config/iot.php';
+require_once __DIR__ . '/../config/inventory.php';
 
 sendSecurityHeaders();
 initSession();
 $db = Database::getInstance();
+ensureEnhancedSchema($db);
 
-// Get featured menu items
+// Fetch live Garden Climate reading from ESP32 IoT telemetry
+$iotClimate = getLatestEnvironmentReading($db);
+
+// Get featured menu items (explicitly starred items first, graceful fallback to catalog order)
 $stmt = $db->query("
     SELECT m.*, c.name as category_name 
     FROM menu_items m 
     JOIN categories c ON m.category_id = c.id 
     WHERE m.is_available = 1 AND m.is_deleted = 0 
-    ORDER BY RAND() 
+    ORDER BY m.is_featured DESC, c.sort_order ASC, m.id ASC 
     LIMIT 6
 ");
 $featuredItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -73,6 +79,24 @@ require_once __DIR__ . '/../includes/navbar.php';
                 </div>
                 <div class="hero-tagline hero-anim-4">
                     <span>Artisan Coffee</span> &middot; <span>Comfort Food</span> &middot; <span>Night Garden Lights</span>
+                </div>
+
+                <!-- Live IoT Garden Climate Pill (ESP32 + DHT22) -->
+                <div class="hero-climate-pill hero-anim-4 mt-3" id="heroClimatePill" role="status" aria-live="polite">
+                    <span class="climate-live-dot <?= $iotClimate['online'] ? 'is-online' : 'is-standby' ?>" id="heroClimateDot" aria-hidden="true"></span>
+                    <span class="climate-label">Garden Climate</span>
+                    <span class="climate-sep" aria-hidden="true">&bull;</span>
+                    <?php if ($iotClimate['has_reading']): ?>
+                        <span class="climate-metric font-monospace tabular-nums" id="heroClimateTemp"><i class="bi bi-thermometer-half text-nt-gold me-1"></i><?= number_format((float)$iotClimate['temperature_c'], 1) ?>&deg;C</span>
+                        <span class="climate-sep" aria-hidden="true">&middot;</span>
+                        <span class="climate-metric font-monospace tabular-nums" id="heroClimateHum"><i class="bi bi-droplet-half text-nt-gold me-1"></i><?= number_format((float)$iotClimate['humidity_pct'], 0) ?>%</span>
+                        <span class="climate-feel d-none d-sm-inline-flex" id="heroClimateFeel"><?= sanitize((string)$iotClimate['comfort']['label']) ?></span>
+                    <?php else: ?>
+                        <span class="climate-metric font-monospace tabular-nums" id="heroClimateTemp"><i class="bi bi-thermometer-half text-nt-gold me-1"></i>--.-&deg;C</span>
+                        <span class="climate-sep" aria-hidden="true">&middot;</span>
+                        <span class="climate-metric font-monospace tabular-nums" id="heroClimateHum"><i class="bi bi-droplet-half text-nt-gold me-1"></i>--%</span>
+                        <span class="climate-feel d-none d-sm-inline-flex" id="heroClimateFeel">Sensor Standby</span>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -422,6 +446,25 @@ function openGalleryLightbox(title, desc, photoUrl, badge) {
                         </div>
                     </div>
 
+                    <div class="contact-row-clean" id="visitClimateRow">
+                        <div class="contact-row-icon"><i class="bi bi-thermometer-sun"></i></div>
+                        <div>
+                            <div class="contact-row-label">Live Garden Conditions</div>
+                            <?php if ($iotClimate['has_reading']): ?>
+                                <div class="fw-semibold text-nt-dark small tabular-nums" id="visitClimateValues">
+                                    <span class="font-monospace"><?= number_format((float)$iotClimate['temperature_c'], 1) ?>&deg;C</span>
+                                    &bull;
+                                    <span class="font-monospace"><?= number_format((float)$iotClimate['humidity_pct'], 0) ?>% Humidity</span>
+                                    <span class="badge nt-badge-<?= sanitize((string)$iotClimate['comfort']['tone']) ?> rounded-pill ms-1" id="visitClimateFeel"><?= sanitize((string)$iotClimate['comfort']['label']) ?></span>
+                                </div>
+                                <div class="text-nt-muted small" id="visitClimateMeta"><?= $iotClimate['online'] ? 'Live reading from our Nasugbu garden sensor' : 'Last recorded garden sensor reading' ?></div>
+                            <?php else: ?>
+                                <div class="fw-semibold text-nt-dark small" id="visitClimateValues">Fresh Nasugbu mountain breeze</div>
+                                <div class="text-nt-muted small" id="visitClimateMeta">Live garden sensor standby</div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
                     <div class="contact-row-clean">
                         <div class="contact-row-icon"><i class="bi bi-telephone-fill"></i></div>
                         <div>
@@ -444,5 +487,60 @@ function openGalleryLightbox(title, desc, photoUrl, badge) {
         </div>
     </div>
 </section>
+
+<script>
+(function initPublicClimatePoll() {
+    const endpoint = <?= json_encode($basePath . '/api/iot_status.php') ?>;
+    function refreshClimate() {
+        fetch(endpoint, { headers: { 'Accept': 'application/json' } })
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (!data || !data.ok) return;
+                const dot = document.getElementById('heroClimateDot');
+                const tempEl = document.getElementById('heroClimateTemp');
+                const humEl = document.getElementById('heroClimateHum');
+                const feelEl = document.getElementById('heroClimateFeel');
+                const visitVals = document.getElementById('visitClimateValues');
+                const visitMeta = document.getElementById('visitClimateMeta');
+
+                if (dot) {
+                    dot.classList.toggle('is-online', !!data.online);
+                    dot.classList.toggle('is-standby', !data.online);
+                }
+                if (data.has_reading && data.temperature_c !== null && data.humidity_pct !== null) {
+                    const tStr = Number(data.temperature_c).toFixed(1);
+                    const hStr = Math.round(Number(data.humidity_pct));
+                    const label = (data.comfort && data.comfort.label) ? data.comfort.label : 'Garden Breeze';
+                    const tone = (data.comfort && data.comfort.tone) ? data.comfort.tone : 'sage';
+
+                    if (tempEl) tempEl.innerHTML = `<i class="bi bi-thermometer-half text-nt-gold me-1"></i>${tStr}&deg;C`;
+                    if (humEl) humEl.innerHTML = `<i class="bi bi-droplet-half text-nt-gold me-1"></i>${hStr}%`;
+                    if (feelEl) feelEl.textContent = label;
+                    if (visitVals) {
+                        visitVals.textContent = '';
+                        const s1 = document.createElement('span');
+                        s1.className = 'font-monospace';
+                        s1.textContent = `${tStr}°C`;
+                        const sep = document.createTextNode(' • ');
+                        const s2 = document.createElement('span');
+                        s2.className = 'font-monospace';
+                        s2.textContent = `${hStr}% Humidity `;
+                        const b = document.createElement('span');
+                        b.className = `badge nt-badge-${tone} rounded-pill ms-1`;
+                        b.textContent = label;
+                        visitVals.append(s1, sep, s2, b);
+                    }
+                    if (visitMeta) {
+                        visitMeta.textContent = data.online
+                            ? 'Live reading from our Nasugbu garden sensor'
+                            : 'Last recorded garden sensor reading';
+                    }
+                }
+            })
+            .catch(() => {});
+    }
+    setInterval(refreshClimate, 30000);
+})();
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -199,7 +199,11 @@ document.addEventListener('DOMContentLoaded', function() {
                                 let meta = (context.chart && context.chart._metasets && context.chart._metasets[context.datasetIndex]) ? context.chart._metasets[context.datasetIndex] : null;
                                 let total = meta ? meta.total : 0;
                                 let percentage = total > 0 ? (Math.round((value / total) * 100) + '%') : '0%';
-                                return `${label}: ${value} (${percentage})`;
+                                const revKey = label.toLowerCase();
+                                const rev = (DASHBOARD_DATA.paymentRevenue && typeof DASHBOARD_DATA.paymentRevenue[revKey] === 'number')
+                                    ? ` — ₱${DASHBOARD_DATA.paymentRevenue[revKey].toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                    : '';
+                                return `${label}: ${value} (${percentage})${rev}`;
                             }
                         }
                     }
@@ -207,6 +211,115 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    // 2B. PEAK ORDER HOURS CHART (Bar Chart)
+    const peakCanvas = document.getElementById('peakHoursChart');
+    if (peakCanvas && DASHBOARD_DATA && Array.isArray(DASHBOARD_DATA.peakHourLabels) && typeof Chart !== 'undefined') {
+        const pkCtx = peakCanvas.getContext('2d');
+        new Chart(pkCtx, {
+            type: 'bar',
+            data: {
+                labels: DASHBOARD_DATA.peakHourLabels,
+                datasets: [{
+                    label: 'Orders',
+                    data: DASHBOARD_DATA.peakHourCounts || [],
+                    backgroundColor: 'rgba(27, 67, 50, 0.84)',
+                    hoverBackgroundColor: '#D49A4A',
+                    borderRadius: 6,
+                    maxBarThickness: 22
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0F291E',
+                        titleColor: '#FCE9C8',
+                        bodyColor: '#FFFDF9',
+                        cornerRadius: 8,
+                        padding: 10
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#5A655C', font: { family: chartFontFamily, size: 10 } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, precision: 0, color: '#5A655C', font: { family: chartMonoFont, size: 10 } },
+                        grid: { color: '#ECE7DC' }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2C. ADMIN QUICK VOID / REFUND HELPER
+    window.adminVoidOrder = async function(orderId, orderRef, totalAmount) {
+        if (typeof Swal === 'undefined') return;
+        const result = await Swal.fire({
+            title: `Void / Refund ${orderRef}?`,
+            html: `
+                <div class="text-start small">
+                    <p class="text-muted mb-2">Total: <strong class="font-monospace">₱${Number(totalAmount || 0).toFixed(2)}</strong>. Any tracked stock will be restored automatically.</p>
+                    <label class="form-label small fw-semibold">Action</label>
+                    <select id="swalVoidType" class="form-select form-select-sm mb-2">
+                        <option value="voided">Void Order</option>
+                        <option value="refunded">Refund Order</option>
+                    </select>
+                    <label class="form-label small fw-semibold">Reason *</label>
+                    <input id="swalVoidReason" class="form-control form-control-sm" placeholder="e.g. Duplicate punch / Customer refund">
+                </div>
+            `,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#B83232',
+            cancelButtonColor: '#5A655C',
+            confirmButtonText: 'Confirm Void / Refund',
+            preConfirm: () => {
+                const reason = (document.getElementById('swalVoidReason')?.value || '').trim();
+                const voidType = document.getElementById('swalVoidType')?.value || 'voided';
+                if (reason.length < 3) {
+                    Swal.showValidationMessage('Please enter a reason (at least 3 characters).');
+                    return false;
+                }
+                return { reason, voidType };
+            }
+        });
+        if (!result.isConfirmed || !result.value) return;
+
+        try {
+            const res = await fetch(`${DASHBOARD_DATA.basePath}/api/order_void.php`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                    order_id: orderId,
+                    void_type: result.value.voidType,
+                    reason: result.value.reason,
+                    csrf_token: DASHBOARD_DATA.csrfToken
+                })
+            });
+            const data = await res.json();
+            if (data && data.new_csrf_token) DASHBOARD_DATA.csrfToken = data.new_csrf_token;
+            if (data && data.success) {
+                await Swal.fire({
+                    icon: 'success',
+                    title: 'Order Updated',
+                    text: `${data.order_ref} marked as ${data.status}.`,
+                    timer: 1800,
+                    showConfirmButton: false
+                });
+                window.location.reload();
+            } else {
+                Swal.fire('Error', (data && data.message) || 'Could not void order.', 'error');
+            }
+        } catch (err) {
+            Swal.fire('Network Error', 'Failed to contact the server.', 'error');
+        }
+    };
 
     // 3. TRANSACTION FILTER & SEARCH functionality (Unified + Full-History Server Search)
     const searchInput = document.getElementById('modalSearchOrders');
@@ -242,15 +355,18 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             const method = String(order.payment_method || 'cash').toLowerCase();
             const badgeCls = method === 'cash' ? 'nt-badge-success' : 'nt-badge-gold';
+            const st = String(order.status || 'completed').toLowerCase();
+            const stHtml = st !== 'completed' ? `<span class="badge rounded-pill nt-badge-danger text-uppercase ms-1" style="font-size:0.62rem;">${escapeDashHtml(st)}</span>` : '';
+            const totalCls = st !== 'completed' ? 'text-decoration-line-through text-nt-muted' : 'text-nt-primary';
             const searchTxt = `${order.order_ref} ${order.cashier_name}`.toLowerCase();
             return `
                 <tr class="transaction-row" data-date="${escapeDashHtml(dateIso)}" data-search="${escapeDashHtml(searchTxt)}">
                     <td class="fw-bold text-nt-dark font-monospace">${escapeDashHtml(order.order_ref)}</td>
                     <td>${escapeDashHtml(order.cashier_name)}</td>
                     <td class="font-monospace tabular-nums">₱${Number(order.subtotal || 0).toFixed(2)}</td>
-                    <td class="font-monospace tabular-nums">₱${Number(order.tax || 0).toFixed(2)}</td>
-                    <td class="fw-bold text-nt-primary font-monospace tabular-nums">₱${Number(order.total || 0).toFixed(2)}</td>
-                    <td><span class="badge rounded-pill ${badgeCls}">${escapeDashHtml(method.charAt(0).toUpperCase() + method.slice(1))}</span></td>
+                    <td class="font-monospace tabular-nums">₱${Number(order.discount || 0).toFixed(2)}</td>
+                    <td class="fw-bold font-monospace tabular-nums ${totalCls}">₱${Number(order.total || 0).toFixed(2)}</td>
+                    <td><span class="badge rounded-pill ${badgeCls}">${escapeDashHtml(method.charAt(0).toUpperCase() + method.slice(1))}</span>${stHtml}</td>
                     <td class="text-nt-muted small font-monospace tabular-nums">${escapeDashHtml(dateLabel)}</td>
                 </tr>
             `;
