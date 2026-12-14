@@ -1,4 +1,4 @@
-# Deny all direct web access to config directory
+# Deny direct web access to config directory
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>

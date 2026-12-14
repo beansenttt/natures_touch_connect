@@ -1,4 +1,4 @@
-# Deny all direct web access to includes directory
+# Deny direct web access to shared layout includes
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>

@@ -187,7 +187,13 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
                         <small>&copy; <?= date('Y') ?> Nature's Touch Garden Food &amp; Cafe. All rights reserved.</small>
                     </div>
                     <div class="col-md-6 text-center text-md-end">
-                        <small>Nasugbu, Batangas &bull; Crafted with Botanical Warmth</small>
+                        <small>
+                            Nasugbu, Batangas &bull; Crafted with Botanical Warmth
+                            <span class="mx-1 opacity-25">&middot;</span>
+                            <a href="<?= sanitize($basePath) ?>/auth/login.php" class="footer-staff-access" title="Staff &amp; Admin Sign In" aria-label="Staff Portal">
+                                <i class="bi bi-lock-fill me-1" style="font-size: 0.7rem;"></i>Staff
+                            </a>
+                        </small>
                     </div>
                 </div>
             </div>

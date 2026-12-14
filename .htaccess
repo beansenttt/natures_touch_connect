@@ -1,14 +1,35 @@
 # ==============================================================================
-# Nature's Touch Connect - Production Apache Server Configuration
+# Nature's Touch Connect - Production Apache / Namecheap cPanel Configuration
 # ==============================================================================
 
 # 1. Set Default Landing Page
 DirectoryIndex index.php public/index.php
 
-# 2. Disable Directory Browsing
+# 2. Disable Directory Browsing & Server Signature Leakage
 Options -Indexes
+ServerSignature Off
 
-# 3. Protect Hidden and Sensitive Files
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+</IfModule>
+
+# 3. Block Direct HTTP Access to Sensitive Directories & Dev Artifacts
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Force HTTPS on live domain (never affects localhost / 127.0.0.1; preserves POST to /api/iot_*)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteCond %{REQUEST_METHOD} =GET
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Block web access to internal directories even if uploaded to public_html
+    RewriteRule ^(config|includes|schema|backups|storage|tests|postman|iot|graphify-out|\.git|\.postman)(/|$) - [F,L,NC]
+</IfModule>
+
+# 4. Protect Hidden Dotfiles (.env, .htaccess, .gitignore, etc.)
 <FilesMatch "^\.">
     <IfModule mod_authz_core.c>
         Require all denied
@@ -19,8 +40,8 @@ Options -Indexes
     </IfModule>
 </FilesMatch>
 
-# Protect Config, Schema, Markdown, and Documentation Files from Direct Web Access
-<FilesMatch "(^#.*#|\.(bak|config|dist|fla|inc|ini|log|psd|sh|sql|txt|md|env|jsonl))$">
+# 5. Protect Config, Schema, SQL Backups, Firmware, Scripts, and Docs from Direct Web Access
+<FilesMatch "(^#.*#|\.(bak|config|dist|fla|inc|ini|log|psd|sh|sql|txt|md|env|jsonl|py|ino|h|yaml|yml|jmx|lock))$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -30,10 +51,10 @@ Options -Indexes
     </IfModule>
 </FilesMatch>
 
-# 4. Enforce Character Encoding
+# 6. Enforce Character Encoding
 AddDefaultCharset UTF-8
 
-# 5. Enable GZIP Compression for Fast Page Delivery
+# 7. Enable GZIP Compression for Fast Page Delivery
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE text/plain
     AddOutputFilterByType DEFLATE text/html

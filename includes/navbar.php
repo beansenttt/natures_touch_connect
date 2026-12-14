@@ -79,6 +79,12 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link sidebar-link <?= str_contains($currentScript, '/manage_inventory.php') ? 'active' : '' ?>" href="<?= sanitize($basePath) ?>/admin/manage_inventory.php" title="Inventory &amp; Stocks">
+                                <i class="bi bi-box-seam-fill"></i>
+                                <span class="link-text">Inventory &amp; Stocks</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link sidebar-link <?= str_contains($currentScript, '/manage_gallery.php') ? 'active' : '' ?>" href="<?= sanitize($basePath) ?>/admin/manage_gallery.php" title="Manage Gallery">
                                 <i class="bi bi-images"></i>
                                 <span class="link-text">Manage Gallery</span>
@@ -91,9 +97,21 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link sidebar-link <?= str_contains($currentScript, '/iot_monitor.php') ? 'active' : '' ?>" href="<?= sanitize($basePath) ?>/admin/iot_monitor.php" title="IoT &amp; Attendance">
+                                <i class="bi bi-cpu-fill"></i>
+                                <span class="link-text">IoT &amp; Attendance</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link sidebar-link <?= str_contains($currentScript, '/audit_logs.php') ? 'active' : '' ?>" href="<?= sanitize($basePath) ?>/admin/audit_logs.php" title="Audit &amp; Logs">
                                 <i class="bi bi-shield-check"></i>
                                 <span class="link-text">Audit &amp; Logs</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link sidebar-link <?= str_contains($currentScript, '/backup_recovery.php') ? 'active' : '' ?>" href="<?= sanitize($basePath) ?>/admin/backup_recovery.php" title="Backup &amp; Recovery">
+                                <i class="bi bi-database-fill-gear"></i>
+                                <span class="link-text">Backup &amp; Recovery</span>
                             </a>
                         </li>
                     <?php elseif ($role === 'cashier'): ?>
@@ -153,7 +171,16 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                                     <i class="bi bi-people text-nt-secondary fs-5"></i>
                                     <div>
                                         <span class="d-block fw-semibold profile-item-title">Manage Staff</span>
-                                        <small class="text-nt-muted profile-item-sub">Team accounts &amp; roles</small>
+                                        <small class="text-nt-muted profile-item-sub">Team accounts &amp; RFID cards</small>
+                                    </div>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2" href="<?= sanitize($basePath) ?>/admin/iot_monitor.php">
+                                    <i class="bi bi-cpu text-nt-primary fs-5"></i>
+                                    <div>
+                                        <span class="d-block fw-semibold profile-item-title">IoT &amp; Attendance</span>
+                                        <small class="text-nt-muted profile-item-sub">Climate graphs &amp; shifts</small>
                                     </div>
                                 </a>
                             </li>
@@ -163,6 +190,15 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                                     <div>
                                         <span class="d-block fw-semibold profile-item-title">Audit &amp; System Logs</span>
                                         <small class="text-nt-muted profile-item-sub">Security &amp; POS receipts</small>
+                                    </div>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2 py-2 rounded-2" href="<?= sanitize($basePath) ?>/admin/backup_recovery.php">
+                                    <i class="bi bi-database-gear text-nt-primary fs-5"></i>
+                                    <div>
+                                        <span class="d-block fw-semibold profile-item-title">Backup &amp; Recovery</span>
+                                        <small class="text-nt-muted profile-item-sub">Database snapshots &amp; restore</small>
                                     </div>
                                 </a>
                             </li>
@@ -258,12 +294,6 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                         <a class="nav-link nav-hotline-pill d-inline-flex align-items-center gap-2" href="tel:09266683360" title="Call for Free Delivery in Bilaran">
                             <i class="bi bi-telephone-fill text-nt-gold"></i>
                             <span class="small fw-semibold tabular-nums">0926 668 3360</span>
-                        </a>
-                    </li>
-                    <li class="nav-item mt-2 mt-lg-0 ms-lg-2">
-                        <a class="btn btn-sm btn-nav-portal d-inline-flex align-items-center gap-2" href="<?= sanitize($basePath) ?>/auth/login.php">
-                            <i class="bi bi-person-lock"></i>
-                            <span>Staff Portal</span>
                         </a>
                     </li>
                 </ul>

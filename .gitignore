@@ -1,5 +1,11 @@
 .env
+iot/natures_touch_esp32/secrets.h
+tests/tools/Postman_Env_Live_HTTPS.json
+postman/environments/
+.postman/
+graphify-out/
 storage/
+backups/*.sql
 *.log
 .DS_Store
 Thumbs.db

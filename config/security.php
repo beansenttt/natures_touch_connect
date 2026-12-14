@@ -1,14 +1,36 @@
 <?php declare(strict_types=1);
 
+// Production-safe error handling (log errors, never expose stack traces to visitors)
+if (strtolower((string)(getenv('APP_DEBUG') ?: '')) !== 'true') {
+    @ini_set('display_errors', '0');
+    @ini_set('display_startup_errors', '0');
+    @ini_set('log_errors', '1');
+}
+
 // Set default timezone for the entire application to Philippine Standard Time
 date_default_timezone_set('Asia/Manila');
 
+const SESSION_IDLE_TIMEOUT_SECONDS = 28800; // 8 hours (full cafe shift)
+const SESSION_REGEN_INTERVAL_SECONDS = 1800; // 30 minutes
+
+function isHttpsRequest(): bool {
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+        || (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_SSL']) === 'on');
+}
+
 function initSession(): void {
     if (session_status() === PHP_SESSION_NONE) {
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
-            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
-            || (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) === 'on');
+        $isHttps = isHttpsRequest();
+
+        @ini_set('session.use_strict_mode', '1');
+        @ini_set('session.use_only_cookies', '1');
+        @ini_set('session.use_trans_sid', '0');
+        @ini_set('session.cookie_httponly', '1');
+        if ($isHttps) {
+            @ini_set('session.cookie_secure', '1');
+        }
 
         session_set_cookie_params([
             'lifetime' => 0,
@@ -20,6 +42,33 @@ function initSession(): void {
         ]);
         session_start();
     }
+
+    // Idle session timeout & periodic ID rotation for authenticated sessions
+    if (!empty($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
+        $now = time();
+        $lastActivity = isset($_SESSION['last_activity']) ? (int)$_SESSION['last_activity'] : $now;
+        if (($now - $lastActivity) > SESSION_IDLE_TIMEOUT_SECONDS) {
+            destroyCurrentSession();
+            return;
+        }
+        $_SESSION['last_activity'] = $now;
+
+        $lastRegen = isset($_SESSION['last_regen']) ? (int)$_SESSION['last_regen'] : 0;
+        if ($lastRegen === 0) {
+            $_SESSION['last_regen'] = $now;
+        } elseif (($now - $lastRegen) > SESSION_REGEN_INTERVAL_SECONDS && !headers_sent()) {
+            @session_regenerate_id(true);
+            $_SESSION['last_regen'] = $now;
+        }
+    }
+}
+
+function sendNoCacheHeaders(): void {
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
 }
 
 function sendSecurityHeaders(): void {
@@ -28,7 +77,11 @@ function sendSecurityHeaders(): void {
     header('X-XSS-Protection: 1; mode=block');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(self "https://www.google.com" "https://maps.google.com"), microphone=(), camera=()');
+    if (isHttpsRequest()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
     header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com https://www.google.com https://*.google.com https://maps.googleapis.com https://maps.gstatic.com https://maps.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src 'self' data: https: blob:; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; connect-src 'self' https://www.google.com https://*.google.com https://maps.googleapis.com https://maps.gstatic.com https://maps.google.com; frame-src 'self' https://www.google.com https://*.google.com https://*.google.com.ph https://maps.google.com https://*.gstatic.com https://consent.google.com; child-src 'self' https://www.google.com https://*.google.com https://*.google.com.ph https://maps.google.com https://*.gstatic.com https://consent.google.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self';");
+    @header_remove('X-Powered-By');
 }
 
 function generateCsrfToken(): string {
@@ -123,6 +176,7 @@ function isUserActive(int $userId): bool {
 }
 
 function requireAuth(string|array|null $role = null): void {
+    sendNoCacheHeaders();
     initSession();
     $basePath = getBasePath();
 
@@ -147,6 +201,7 @@ function requireAuth(string|array|null $role = null): void {
 }
 
 function requireApiAuth(string|array|null $role = null): array {
+    sendNoCacheHeaders();
     initSession();
 
     if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || empty($_SESSION['user_id'])) {
@@ -176,6 +231,33 @@ function requireApiAuth(string|array|null $role = null): array {
 
 function sanitize(string $data): string {
     return htmlspecialchars(trim($data), ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Safely encodes any value as JSON for direct embedding inside HTML <script> tags,
+ * preventing </script> breakout and HTML entity XSS.
+ */
+function safeJsonForHtml(mixed $value): string {
+    return (string)json_encode(
+        $value,
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+    );
+}
+
+/**
+ * Neutralizes Spreadsheet Formula Injection (CSV Injection / Excel DDE)
+ * by prefixing cells that begin with =, +, -, @, tab, or carriage return.
+ */
+function csvSafeCell(mixed $value): string {
+    $str = (string)($value ?? '');
+    if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        // Keep genuine negative numbers (e.g. -5 or -12.50) intact
+        if ($str[0] === '-' && preg_match('/^-\d+(\.\d+)?$/', $str) === 1) {
+            return $str;
+        }
+        return "'" . $str;
+    }
+    return $str;
 }
 
 function csrfInputField(): string {
@@ -222,6 +304,7 @@ function getRateLimitStorageDir(): string {
 }
 
 const MAX_LOGIN_ATTEMPTS = 5;
+const MAX_IP_LOGIN_ATTEMPTS = 25;
 const LOGIN_WINDOW_SECONDS = 900;
 const LOCKOUT_DURATION_SECONDS = 900;
 
@@ -248,64 +331,86 @@ function getLoginKey(): string {
 }
 
 function isLoginLockedOut(): bool {
+    // 1. Per-username + IP targeted lockout
     $key = 'login_lockout:' . getLoginKey();
     $file = getRateLimitStorageDir() . '/' . hash('sha256', $key) . '.json';
-    if (!file_exists($file)) {
-        return false;
+    if (file_exists($file)) {
+        $data = json_decode(@file_get_contents($file), true);
+        if (is_array($data) && isset($data['locked_until'])) {
+            if (time() < $data['locked_until']) {
+                return true;
+            }
+            @unlink($file);
+        }
     }
-    $data = json_decode(@file_get_contents($file), true);
-    if (!is_array($data) || !isset($data['locked_until'])) {
-        return false;
+    // 2. IP-wide password-spraying lockout
+    $ipKey = 'login_ip_lockout:' . hash('sha256', getClientIp());
+    $ipFile = getRateLimitStorageDir() . '/' . hash('sha256', $ipKey) . '.json';
+    if (file_exists($ipFile)) {
+        $ipData = json_decode(@file_get_contents($ipFile), true);
+        if (is_array($ipData) && isset($ipData['locked_until'])) {
+            if (time() < $ipData['locked_until']) {
+                return true;
+            }
+            @unlink($ipFile);
+        }
     }
-    if (time() < $data['locked_until']) {
-        return true;
-    }
-    @unlink($file);
     return false;
 }
 
 function getLoginLockoutRemaining(): int {
-    $key = 'login_lockout:' . getLoginKey();
-    $file = getRateLimitStorageDir() . '/' . hash('sha256', $key) . '.json';
-    if (!file_exists($file)) {
-        return 0;
+    $maxRem = 0;
+    foreach ([
+        'login_lockout:' . getLoginKey(),
+        'login_ip_lockout:' . hash('sha256', getClientIp()),
+    ] as $key) {
+        $file = getRateLimitStorageDir() . '/' . hash('sha256', $key) . '.json';
+        if (file_exists($file)) {
+            $data = json_decode(@file_get_contents($file), true);
+            if (is_array($data) && isset($data['locked_until'])) {
+                $rem = (int)$data['locked_until'] - time();
+                if ($rem > $maxRem) {
+                    $maxRem = $rem;
+                }
+            }
+        }
     }
-    $data = json_decode(@file_get_contents($file), true);
-    if (!is_array($data) || !isset($data['locked_until'])) {
-        return 0;
-    }
-    $remaining = $data['locked_until'] - time();
-    return $remaining > 0 ? $remaining : 0;
+    return $maxRem;
 }
 
 function recordLoginFailure(): void {
     $dir = getRateLimitStorageDir();
-    $key = 'login_lockout:' . getLoginKey();
-    $file = $dir . '/' . hash('sha256', $key) . '.json';
     $now = time();
-    $data = ['attempts' => 0, 'window_start' => $now, 'locked_until' => 0];
 
-    if (file_exists($file)) {
-        $existing = json_decode(@file_get_contents($file), true);
-        if (is_array($existing) && isset($existing['window_start']) && ($now - $existing['window_start']) < LOGIN_WINDOW_SECONDS) {
-            $data = $existing;
-            $data['attempts']++;
+    $targets = [
+        ['key' => 'login_lockout:' . getLoginKey(), 'max' => MAX_LOGIN_ATTEMPTS],
+        ['key' => 'login_ip_lockout:' . hash('sha256', getClientIp()), 'max' => MAX_IP_LOGIN_ATTEMPTS],
+    ];
+
+    foreach ($targets as $t) {
+        $file = $dir . '/' . hash('sha256', $t['key']) . '.json';
+        $data = ['attempts' => 0, 'window_start' => $now, 'locked_until' => 0];
+        if (file_exists($file)) {
+            $existing = json_decode(@file_get_contents($file), true);
+            if (is_array($existing) && isset($existing['window_start']) && ($now - $existing['window_start']) < LOGIN_WINDOW_SECONDS) {
+                $data = $existing;
+                $data['attempts']++;
+            } else {
+                $data['attempts'] = 1;
+                $data['window_start'] = $now;
+                $data['locked_until'] = 0;
+            }
         } else {
             $data['attempts'] = 1;
             $data['window_start'] = $now;
             $data['locked_until'] = 0;
         }
-    } else {
-        $data['attempts'] = 1;
-        $data['window_start'] = $now;
-        $data['locked_until'] = 0;
-    }
 
-    if ($data['attempts'] >= MAX_LOGIN_ATTEMPTS) {
-        $data['locked_until'] = $now + LOCKOUT_DURATION_SECONDS;
+        if ($data['attempts'] >= $t['max']) {
+            $data['locked_until'] = $now + LOCKOUT_DURATION_SECONDS;
+        }
+        @file_put_contents($file, json_encode($data), LOCK_EX);
     }
-
-    @file_put_contents($file, json_encode($data), LOCK_EX);
 }
 
 function resetLoginAttempts(): void {
