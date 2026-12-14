@@ -1,0 +1,2 @@
+$kind: collection
+description: API tests for the ESP32 DHT22 sensor and RFID attendance endpoints.

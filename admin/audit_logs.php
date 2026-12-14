@@ -297,6 +297,7 @@ require_once __DIR__ . '/../includes/navbar.php';
                                 <option value="MENU">MENU (Catalog)</option>
                                 <option value="STAFF">STAFF (Accounts)</option>
                                 <option value="GALLERY">GALLERY (Photos)</option>
+                                <option value="IOT">IOT (RFID &amp; Sensors)</option>
                                 <option value="PROFILE">PROFILE (Self)</option>
                             </select>
                         </div>
@@ -369,6 +370,7 @@ require_once __DIR__ . '/../includes/navbar.php';
                                             'MENU'     => 'bi-journal-bookmark-fill text-nt-secondary',
                                             'STAFF'    => 'bi-people-fill text-nt-wood',
                                             'GALLERY'  => 'bi-images text-nt-gold',
+                                            'IOT'      => 'bi-cpu-fill text-nt-primary',
                                             'PROFILE'  => 'bi-person-lines-fill text-nt-muted',
                                             default    => 'bi-hdd-stack text-nt-muted',
                                         };

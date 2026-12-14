@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{base_url}}/api/iot_attendance.php"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+  X-IOT-KEY: invalid_spoofed_key_999999
+body:
+  type: text
+  content: |-
+    {
+      "uid": "FA 2B 33 02",
+      "device_key": "postman-sec-test"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('returns 401', function () {
+          pm.response.to.have.status(401);
+      });
+      pm.test('rejects wrong key', function () {
+          const json = pm.response.json();
+          pm.expect(json.ok).to.eql(false);
+      });
+    language: text/javascript
+order: 2000

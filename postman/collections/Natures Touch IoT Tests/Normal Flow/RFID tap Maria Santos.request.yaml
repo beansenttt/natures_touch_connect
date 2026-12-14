@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{base_url}}/api/iot_attendance.php"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+  X-IOT-KEY: "{{iot_api_key}}"
+body:
+  type: text
+  content: |-
+    {
+      "uid": "FA 2B 33 02",
+      "device_key": "cafe-main-esp32",
+      "firmware": "2.2.1"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('returns 200', function () {
+          pm.response.to.have.status(200);
+      });
+      pm.test('matches Maria Santos card', function () {
+          const json = pm.response.json();
+          pm.expect(json.ok).to.eql(true);
+          pm.expect(['TIME_IN', 'TIME_OUT', 'COOLDOWN']).to.include(json.status);
+          pm.expect(json.name).to.eql('Maria Santos');
+          pm.expect(json.lcd_line2).to.eql('Maria Santos');
+      });
+    language: text/javascript
+order: 3000

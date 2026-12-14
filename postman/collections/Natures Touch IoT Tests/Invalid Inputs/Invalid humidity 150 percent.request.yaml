@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/api/iot_environment.php"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+  X-IOT-KEY: "{{iot_api_key}}"
+body:
+  type: text
+  content: |-
+    {
+      "temperature": 27.0,
+      "humidity": 150.0,
+      "device_key": "cafe-main-esp32"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('rejects humidity over 100 (422)', function () {
+          pm.response.to.have.status(422);
+      });
+    language: text/javascript
+order: 2000
