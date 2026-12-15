@@ -123,6 +123,25 @@ $isPublicMenu = str_contains($currentScript, '/public/menu.php');
                         </li>
                     <?php endif; ?>
                 </ul>
+
+                <!-- Direct Account Actions for Tablet & Mobile Drawer (one-tap Profile & Sign Out) -->
+                <div class="d-lg-none sidebar-account-section">
+                    <div class="sidebar-heading">Account</div>
+                    <ul class="nav flex-column sidebar-menu">
+                        <li class="nav-item">
+                            <button type="button" class="nav-link sidebar-link sidebar-link-btn" data-bs-toggle="modal" data-bs-target="#userProfileModal" title="My Profile">
+                                <i class="bi bi-person-gear"></i>
+                                <span class="link-text">My Profile</span>
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link sidebar-link sidebar-link-logout" href="<?= sanitize($basePath) ?>/auth/logout.php" title="Sign Out">
+                                <i class="bi bi-box-arrow-right"></i>
+                                <span class="link-text">Sign Out</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </nav>
 
             <!-- Bottom Left Section: User Profile Dropup Component -->

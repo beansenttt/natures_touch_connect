@@ -1878,6 +1878,7 @@ body.is-login-page {
     left: 0;
     bottom: 0;
     height: 100vh;
+    height: 100dvh;
     background: linear-gradient(180deg, #0B1F16 0%, #122F22 52%, #173B2B 100%);
     color: #ffffff;
     display: flex;
@@ -1953,9 +1954,37 @@ body.is-login-page {
 
 .sidebar-nav {
     flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     padding: 1.2rem 0.75rem;
+}
+.sidebar-account-section {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgba(255, 253, 249, 0.12);
+}
+.sidebar-link-btn {
+    width: 100%;
+    background: transparent;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+}
+.sidebar-link-logout {
+    color: #FFB4AE !important;
+}
+.sidebar-link-logout i {
+    color: #FF8E85 !important;
+}
+.sidebar-link-logout:hover {
+    color: #FFE4E1 !important;
+    background: rgba(220, 53, 69, 0.2) !important;
+}
+.sidebar-link-logout:hover i {
+    color: #FFB4AE !important;
 }
 .sidebar-heading {
     font-size: 0.68rem;
@@ -2221,59 +2250,61 @@ body.is-login-page {
     color: var(--nt-muted);
 }
 
-/* Desktop Collapsed Sidebar State */
-body.sidebar-collapsed .app-sidebar {
-    width: var(--nt-sidebar-collapsed-width) !important;
-}
-body.sidebar-collapsed .app-main-content {
-    margin-left: var(--nt-sidebar-collapsed-width) !important;
-    width: calc(100% - var(--nt-sidebar-collapsed-width)) !important;
-}
-body.sidebar-collapsed .sidebar-brand-text,
-body.sidebar-collapsed .link-text,
-body.sidebar-collapsed .sidebar-heading,
-body.sidebar-collapsed .user-meta,
-body.sidebar-collapsed .sidebar-toggle-btn,
-body.sidebar-collapsed .sidebar-user-chevron {
-    display: none !important;
-}
-body.sidebar-collapsed .sidebar-brand-wrap {
-    justify-content: center;
-    padding: 0;
-}
-body.sidebar-collapsed .sidebar-brand {
-    justify-content: center;
-    width: 100%;
-    padding: 0.5rem 0;
-    cursor: pointer;
-}
-body.sidebar-collapsed .sidebar-brand:hover .sidebar-logo-img {
-    transform: scale(1.12) rotate(5deg);
-    box-shadow: 0 0 16px rgba(212, 154, 74, 0.55);
-}
-body.sidebar-collapsed .sidebar-link {
-    justify-content: center;
-    padding: 0.72rem 0;
-}
-body.sidebar-collapsed .sidebar-link.active::before {
-    display: none;
-}
-body.sidebar-collapsed .sidebar-footer {
-    padding: 0.65rem 0.35rem;
-}
-body.sidebar-collapsed .btn-sidebar-user {
-    justify-content: center !important;
-    padding: 0.35rem 0 !important;
-    border: none !important;
-    background: transparent !important;
-}
-body.sidebar-collapsed .user-profile-dropup .dropdown-menu {
-    position: fixed !important;
-    bottom: 12px !important;
-    left: calc(var(--nt-sidebar-collapsed-width) + 10px) !important;
-    min-width: 245px !important;
-    width: auto !important;
-    margin: 0 !important;
+/* Desktop Collapsed Sidebar State (never applies on tablet/phone drawers) */
+@media (min-width: 992px) {
+    body.sidebar-collapsed .app-sidebar {
+        width: var(--nt-sidebar-collapsed-width) !important;
+    }
+    body.sidebar-collapsed .app-main-content {
+        margin-left: var(--nt-sidebar-collapsed-width) !important;
+        width: calc(100% - var(--nt-sidebar-collapsed-width)) !important;
+    }
+    body.sidebar-collapsed .sidebar-brand-text,
+    body.sidebar-collapsed .link-text,
+    body.sidebar-collapsed .sidebar-heading,
+    body.sidebar-collapsed .user-meta,
+    body.sidebar-collapsed .sidebar-toggle-btn,
+    body.sidebar-collapsed .sidebar-user-chevron {
+        display: none !important;
+    }
+    body.sidebar-collapsed .sidebar-brand-wrap {
+        justify-content: center;
+        padding: 0;
+    }
+    body.sidebar-collapsed .sidebar-brand {
+        justify-content: center;
+        width: 100%;
+        padding: 0.5rem 0;
+        cursor: pointer;
+    }
+    body.sidebar-collapsed .sidebar-brand:hover .sidebar-logo-img {
+        transform: scale(1.12) rotate(5deg);
+        box-shadow: 0 0 16px rgba(212, 154, 74, 0.55);
+    }
+    body.sidebar-collapsed .sidebar-link {
+        justify-content: center;
+        padding: 0.72rem 0;
+    }
+    body.sidebar-collapsed .sidebar-link.active::before {
+        display: none;
+    }
+    body.sidebar-collapsed .sidebar-footer {
+        padding: 0.65rem 0.35rem;
+    }
+    body.sidebar-collapsed .btn-sidebar-user {
+        justify-content: center !important;
+        padding: 0.35rem 0 !important;
+        border: none !important;
+        background: transparent !important;
+    }
+    body.sidebar-collapsed .user-profile-dropup .dropdown-menu {
+        position: fixed !important;
+        bottom: 12px !important;
+        left: calc(var(--nt-sidebar-collapsed-width) + 10px) !important;
+        min-width: 245px !important;
+        width: auto !important;
+        margin: 0 !important;
+    }
 }
 
 /* --- 9. POS Cashier Terminal --- */
@@ -3270,7 +3301,14 @@ body.sidebar-collapsed .sidebar-link:hover {
     .app-sidebar {
         transform: translateX(-100%);
         width: 272px !important;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
         z-index: 1060;
+    }
+    .app-sidebar .user-profile-dropup .dropdown-menu {
+        max-height: calc(100dvh - 105px);
+        overflow-y: auto;
     }
     .app-sidebar.show-mobile {
         transform: translateX(0) !important;

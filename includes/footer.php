@@ -469,9 +469,9 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
         if (closeMobileBtn) closeMobileBtn.addEventListener('click', closeMobileSidebar);
         if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
 
-        // Auto-close drawer on link click in mobile view
-        sidebar.querySelectorAll('.sidebar-link').forEach(link => {
-            link.addEventListener('click', () => {
+        // Auto-close drawer on link or profile action click in mobile / tablet view
+        sidebar.querySelectorAll('.sidebar-link, [data-bs-target="#userProfileModal"], .user-profile-menu a.dropdown-item').forEach(el => {
+            el.addEventListener('click', () => {
                 if (window.innerWidth < 992) closeMobileSidebar();
             });
         });
