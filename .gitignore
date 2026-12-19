@@ -6,6 +6,9 @@ postman/environments/
 graphify-out/
 storage/
 backups/*.sql
+backups/*.lock
+backups/.*.lock
+backups/auto_backup_config.json
 *.log
 .DS_Store
 Thumbs.db

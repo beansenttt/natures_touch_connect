@@ -210,6 +210,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     basename($safePath)
                 );
                 $successMsg = "Deleted backup snapshot '" . basename($safePath) . "'.";
+            } elseif ($action === 'save_auto_backup') {
+                $enabled = isset($_POST['auto_enabled']) && $_POST['auto_enabled'] === '1';
+                $frequency = trim((string)($_POST['auto_frequency'] ?? 'daily'));
+                $retention = (int)($_POST['auto_retention'] ?? 7);
+                $includeIot = isset($_POST['auto_include_iot']) && $_POST['auto_include_iot'] === '1';
+
+                $savedCfg = saveAutoBackupConfig([
+                    'enabled'         => $enabled,
+                    'frequency'       => $frequency,
+                    'retention_count' => $retention,
+                    'include_iot'     => $includeIot,
+                ]);
+                logAuditEvent(
+                    'BACKUP',
+                    'AUTO_BACKUP_CONFIG_UPDATE',
+                    sprintf(
+                        "Administrator @%s %s automated backups (%s, retain last %d, IoT: %s).",
+                        $adminUsername,
+                        $savedCfg['enabled'] ? 'enabled' : 'paused',
+                        NT_AUTO_BACKUP_FREQUENCIES[$savedCfg['frequency']]['label'] ?? $savedCfg['frequency'],
+                        $savedCfg['retention_count'],
+                        $savedCfg['include_iot'] ? 'included' : 'excluded'
+                    ),
+                    'INFO',
+                    'auto_backup_config.json',
+                    $savedCfg
+                );
+                $successMsg = $savedCfg['enabled']
+                    ? sprintf("Automated backups enabled (%s, keeping last %d snapshots).", NT_AUTO_BACKUP_FREQUENCIES[$savedCfg['frequency']]['label'], $savedCfg['retention_count'])
+                    : "Automated backups paused.";
+            } elseif ($action === 'run_auto_backup_now') {
+                checkRateLimit('admin_backup_create', 15, 60);
+                $res = runAutomatedBackup($db, true, 'manual_test');
+                if ($res['ran'] && !empty($res['snapshot'])) {
+                    $snap = $res['snapshot'];
+                    $prunedCnt = count($res['pruned']);
+                    $successMsg = sprintf(
+                        "Automated backup '%s' saved (%d tables, %d rows%s).",
+                        $snap['filename'],
+                        $snap['table_count'],
+                        $snap['row_count'],
+                        $prunedCnt > 0 ? "; pruned {$prunedCnt} older auto snapshot(s)" : ''
+                    );
+                } else {
+                    $errorMsg = "Automated backup could not run right now (" . ($res['reason'] ?? 'busy') . ").";
+                }
             }
         } catch (\Throwable $e) {
             $errorMsg = $e->getMessage();
@@ -220,6 +266,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $health = getDatabaseHealthStats($db);
 $snapshots = listServerBackups();
 $latestSnapLabel = !empty($snapshots) ? $snapshots[0]['date_label'] : 'No snapshots yet';
+$autoCfg = getAutoBackupConfig();
+$autoFreqMeta = NT_AUTO_BACKUP_FREQUENCIES[$autoCfg['frequency']] ?? NT_AUTO_BACKUP_FREQUENCIES['daily'];
+$autoNextDueTs = getAutoBackupNextDueTimestamp($autoCfg);
+$autoNextDueLabel = !$autoCfg['enabled']
+    ? 'Paused'
+    : ($autoNextDueTs <= time() ? 'Due now (runs automatically)' : date('M j, Y h:i A', $autoNextDueTs));
+$cliScriptAbs = realpath(__DIR__ . '/../cli/auto_backup.php') ?: (__DIR__ . '/../cli/auto_backup.php');
+$cpanelCronCmd = $autoFreqMeta['cron'] . ' /usr/local/bin/php ' . (str_contains($cliScriptAbs, ':') ? '/home/natusilr/public_html/cli/auto_backup.php' : $cliScriptAbs);
 $csrfField = csrfInputField();
 
 $pageTitle = "Backup & Recovery - Nature's Touch";
@@ -305,6 +359,115 @@ require_once __DIR__ . '/../includes/navbar.php';
                     <div class="kpi-medallion"><i class="bi bi-archive"></i></div>
                 </div>
                 <div class="kpi-view-badge"><span class="text-truncate"><?= sanitize($latestSnapLabel) ?></span><i class="bi bi-clock"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Automated Backup Schedule & Retention Center -->
+    <div class="card card-garden mb-4 admin-anim-2">
+        <div class="card-header py-3 px-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h5 class="card-title h6 fw-bold mb-0 text-nt-dark">
+                    <i class="bi bi-clock-history me-2 text-nt-primary"></i>Automated Scheduled Backups
+                </h5>
+                <?php if ($autoCfg['enabled']): ?>
+                    <span class="badge nt-badge-success rounded-pill"><i class="bi bi-check-circle-fill me-1"></i>Active &bull; <?= sanitize($autoFreqMeta['label']) ?></span>
+                <?php else: ?>
+                    <span class="badge bg-secondary-subtle text-secondary rounded-pill"><i class="bi bi-pause-circle me-1"></i>Paused</span>
+                <?php endif; ?>
+            </div>
+            <form method="POST" action="" class="d-inline">
+                <?= $csrfField ?>
+                <input type="hidden" name="action" value="run_auto_backup_now">
+                <button type="submit" class="btn btn-outline-garden-dark btn-sm text-nowrap">
+                    <i class="bi bi-play-circle me-1 text-nt-primary"></i> Run Auto-Backup Now
+                </button>
+            </form>
+        </div>
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-start">
+                <div class="col-12 col-lg-7">
+                    <form method="POST" action="" id="autoBackupScheduleForm">
+                        <?= $csrfField ?>
+                        <input type="hidden" name="action" value="save_auto_backup">
+                        <div class="row g-3 mb-3">
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input type="hidden" name="auto_enabled" value="0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="autoEnabledSwitch" name="auto_enabled" value="1" <?= $autoCfg['enabled'] ? 'checked' : '' ?>>
+                                    <label class="form-check-label fw-semibold text-nt-dark small" for="autoEnabledSwitch">
+                                        Enable Automated Database Backups (with automatic retention pruning)
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="autoFrequencySelect" class="form-label small fw-semibold">Backup Frequency</label>
+                                <select class="form-select form-select-sm" id="autoFrequencySelect" name="auto_frequency">
+                                    <?php foreach (NT_AUTO_BACKUP_FREQUENCIES as $fKey => $fInfo): ?>
+                                        <option value="<?= sanitize($fKey) ?>" <?= $autoCfg['frequency'] === $fKey ? 'selected' : '' ?>><?= sanitize($fInfo['label']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="autoRetentionSelect" class="form-label small fw-semibold">Retention Policy</label>
+                                <select class="form-select form-select-sm" id="autoRetentionSelect" name="auto_retention">
+                                    <?php foreach ([3, 5, 7, 14, 30] as $rOpt): ?>
+                                        <option value="<?= $rOpt ?>" <?= (int)$autoCfg['retention_count'] === $rOpt ? 'selected' : '' ?>>Keep last <?= $rOpt ?> automatic snapshots</option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check form-switch">
+                                    <input type="hidden" name="auto_include_iot" value="0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="autoIncludeIotSwitch" name="auto_include_iot" value="1" <?= $autoCfg['include_iot'] ? 'checked' : '' ?>>
+                                    <label class="form-check-label small text-nt-muted" for="autoIncludeIotSwitch">
+                                        Include live IoT telemetry &amp; RFID attendance tables in automated snapshots (recommended)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="submit" class="btn btn-garden btn-sm">
+                                <i class="bi bi-save me-1"></i> Save Schedule
+                            </button>
+                            <span class="small text-nt-muted">Manual &amp; pre-restore safety backups are never pruned automatically.</span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="col-12 col-lg-5">
+                    <div class="p-3 rounded-3 border bg-warm-surface">
+                        <div class="small fw-bold text-nt-dark mb-2"><i class="bi bi-activity me-1 text-nt-primary"></i>Scheduler Health</div>
+                        <div class="d-flex justify-content-between small py-1 border-bottom">
+                            <span class="text-nt-muted">Last Auto Run</span>
+                            <span class="font-monospace fw-semibold text-nt-dark"><?= $autoCfg['last_run_at'] ? sanitize(date('M j, Y h:i A', (int)$autoCfg['last_run_ts'])) : 'Never yet' ?></span>
+                        </div>
+                        <div class="d-flex justify-content-between small py-1 border-bottom">
+                            <span class="text-nt-muted">Next Scheduled</span>
+                            <span class="font-monospace fw-semibold text-nt-primary"><?= sanitize($autoNextDueLabel) ?></span>
+                        </div>
+                        <div class="d-flex justify-content-between small py-1 border-bottom">
+                            <span class="text-nt-muted">Completed Auto Runs</span>
+                            <span class="font-monospace fw-semibold"><?= number_format((int)$autoCfg['total_auto_runs']) ?><?= $autoCfg['last_trigger'] ? ' (' . sanitize((string)$autoCfg['last_trigger']) . ')' : '' ?></span>
+                        </div>
+                        <?php if (!empty($autoCfg['last_filename'])): ?>
+                        <div class="d-flex justify-content-between small py-1 border-bottom gap-2">
+                            <span class="text-nt-muted flex-shrink-0">Latest Auto File</span>
+                            <span class="font-monospace text-truncate text-nt-dark" title="<?= sanitize((string)$autoCfg['last_filename']) ?>"><?= sanitize((string)$autoCfg['last_filename']) ?></span>
+                        </div>
+                        <?php endif; ?>
+                        <div class="mt-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold text-nt-dark"><i class="bi bi-terminal me-1 text-nt-wood"></i>cPanel Cron Job Command</span>
+                                <button type="button" class="btn btn-xs btn-outline-garden-dark" onclick="copyCronCmd()">
+                                    <i class="bi bi-clipboard me-1"></i>Copy
+                                </button>
+                            </div>
+                            <div class="nt-cron-code" id="cpanelCronCmdBox"><?= sanitize($cpanelCronCmd) ?></div>
+                            <div class="form-text small mb-0">Works automatically in-app during staff activity AND via Namecheap cPanel Cron Jobs for 24/7 unattended backups.</div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -430,7 +593,9 @@ require_once __DIR__ . '/../includes/navbar.php';
                             </tr>
                         <?php else: ?>
                             <?php foreach ($snapshots as $snap):
-                                $tBadge = $snap['type'] === 'Pre-Restore Safety' ? 'nt-badge-gold' : 'nt-badge-sage';
+                                $tBadge = $snap['type'] === 'Pre-Restore Safety'
+                                    ? 'nt-badge-gold'
+                                    : ($snap['type'] === 'Automatic' ? 'nt-badge-success' : 'nt-badge-sage');
                             ?>
                             <tr class="snap-row">
                                 <td class="snap-td-name ps-4 fw-semibold font-monospace text-nt-dark">
@@ -555,6 +720,17 @@ require_once __DIR__ . '/../includes/navbar.php';
 
     function toggleAllBackupTables(checked) {
         document.querySelectorAll('.backup-table-cb').forEach(cb => { cb.checked = checked; });
+    }
+
+    function copyCronCmd() {
+        const el = document.getElementById('cpanelCronCmdBox');
+        if (!el) return;
+        const txt = el.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => {
+                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Cron command copied!', showConfirmButton: false, timer: 1800 });
+            });
+        }
     }
 
     function openRestoreSnapshotModal(filename, dateLabel) {

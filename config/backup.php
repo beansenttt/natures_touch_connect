@@ -165,8 +165,15 @@ function generateSqlBackup(PDO $pdo, ?array $selectedTables = null): array {
 function saveServerBackupSnapshot(PDO $pdo, string $prefix = 'manual', ?array $selectedTables = null): array {
     $dir = getBackupStorageDir();
     $cleanPrefix = preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix) ?: 'manual';
-    $filename = sprintf('nt_backup_%s_%s.sql', $cleanPrefix, date('Ymd_His'));
+    $stamp = date('Ymd_His');
+    $filename = sprintf('nt_backup_%s_%s.sql', $cleanPrefix, $stamp);
     $path = $dir . '/' . $filename;
+    $suffix = 1;
+    while (file_exists($path)) {
+        $filename = sprintf('nt_backup_%s_%s_%02d.sql', $cleanPrefix, $stamp, $suffix);
+        $path = $dir . '/' . $filename;
+        $suffix++;
+    }
 
     $dump = generateSqlBackup($pdo, $selectedTables);
     $written = file_put_contents($path, $dump['sql'], LOCK_EX);
@@ -435,4 +442,243 @@ function restoreSqlBackup(PDO $pdo, string $sqlContent, bool $preserveIotData = 
         'skipped_iot'     => $skippedIot,
         'safety_snapshot' => $safety['filename'],
     ];
+}
+
+// ============================================================================
+// AUTOMATED SCHEDULED BACKUPS & RETENTION PRUNING
+// ============================================================================
+
+const NT_AUTO_BACKUP_FREQUENCIES = [
+    '6h'     => ['label' => 'Every 6 Hours',            'seconds' => 21600,  'cron' => '0 */6 * * *'],
+    '12h'    => ['label' => 'Every 12 Hours',           'seconds' => 43200,  'cron' => '0 */12 * * *'],
+    'daily'  => ['label' => 'Daily (Every 24 Hours)',   'seconds' => 86400,  'cron' => '0 23 * * *'],
+    'weekly' => ['label' => 'Weekly (Every 7 Days)',    'seconds' => 604800, 'cron' => '0 23 * * 0'],
+];
+
+function getAutoBackupConfigPath(): string {
+    return getBackupStorageDir() . '/auto_backup_config.json';
+}
+
+function getAutoBackupDefaults(): array {
+    return [
+        'enabled'         => true,
+        'frequency'       => 'daily',
+        'retention_count' => 7,
+        'include_iot'     => true,
+        'last_run_at'     => null,
+        'last_run_ts'     => 0,
+        'last_status'     => 'never',
+        'last_filename'   => null,
+        'last_error'      => null,
+        'last_trigger'    => null,
+        'total_auto_runs' => 0,
+    ];
+}
+
+function getAutoBackupConfig(): array {
+    $defaults = getAutoBackupDefaults();
+    $path = getAutoBackupConfigPath();
+    if (!is_file($path)) {
+        return $defaults;
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || trim($raw) === '') {
+        return $defaults;
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return $defaults;
+    }
+
+    $merged = array_merge($defaults, $decoded);
+    $merged['enabled'] = (bool)$merged['enabled'];
+    $freq = (string)($merged['frequency'] ?? 'daily');
+    $merged['frequency'] = array_key_exists($freq, NT_AUTO_BACKUP_FREQUENCIES) ? $freq : 'daily';
+    $ret = (int)($merged['retention_count'] ?? 7);
+    $merged['retention_count'] = max(3, min(30, $ret));
+    $merged['include_iot'] = (bool)$merged['include_iot'];
+    $merged['last_run_ts'] = max(0, (int)($merged['last_run_ts'] ?? 0));
+    $merged['total_auto_runs'] = max(0, (int)($merged['total_auto_runs'] ?? 0));
+
+    return $merged;
+}
+
+function saveAutoBackupConfig(array $updates): array {
+    $current = getAutoBackupConfig();
+    $merged = array_merge($current, $updates);
+
+    $merged['enabled'] = (bool)$merged['enabled'];
+    $freq = (string)($merged['frequency'] ?? 'daily');
+    $merged['frequency'] = array_key_exists($freq, NT_AUTO_BACKUP_FREQUENCIES) ? $freq : 'daily';
+    $merged['retention_count'] = max(3, min(30, (int)($merged['retention_count'] ?? 7)));
+    $merged['include_iot'] = (bool)$merged['include_iot'];
+    $merged['last_run_ts'] = max(0, (int)($merged['last_run_ts'] ?? 0));
+    $merged['total_auto_runs'] = max(0, (int)($merged['total_auto_runs'] ?? 0));
+
+    $json = json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    if ($json === false || @file_put_contents(getAutoBackupConfigPath(), $json . "\n", LOCK_EX) === false) {
+        throw new RuntimeException("Unable to persist automated backup schedule configuration.");
+    }
+    return $merged;
+}
+
+function getAutoBackupIntervalSeconds(string $frequency): int {
+    return NT_AUTO_BACKUP_FREQUENCIES[$frequency]['seconds'] ?? 86400;
+}
+
+function getAutoBackupNextDueTimestamp(array $cfg): int {
+    $lastTs = (int)($cfg['last_run_ts'] ?? 0);
+    if ($lastTs <= 0) {
+        return time();
+    }
+    return $lastTs + getAutoBackupIntervalSeconds((string)($cfg['frequency'] ?? 'daily'));
+}
+
+function isAutoBackupDue(?array $cfg = null, ?int $now = null): bool {
+    $cfg = $cfg ?? getAutoBackupConfig();
+    if (empty($cfg['enabled'])) {
+        return false;
+    }
+    $now = $now ?? time();
+    $lastTs = (int)($cfg['last_run_ts'] ?? 0);
+    if ($lastTs <= 0) {
+        return true;
+    }
+    return ($now - $lastTs) >= getAutoBackupIntervalSeconds((string)$cfg['frequency']);
+}
+
+/**
+ * Deletes older automatic snapshots (nt_backup_auto_*.sql) beyond $keepCount.
+ * Never deletes manual or pre_restore safety snapshots.
+ *
+ * @return array<int, string> Filenames removed
+ */
+function pruneOldAutoBackups(int $keepCount): array {
+    $keep = max(1, $keepCount);
+    $dir = getBackupStorageDir();
+    $files = glob($dir . '/nt_backup_auto_*.sql') ?: [];
+    if (count($files) <= $keep) {
+        return [];
+    }
+
+    usort($files, static function (string $a, string $b): int {
+        $cmp = (@filemtime($b) ?: 0) <=> (@filemtime($a) ?: 0);
+        return $cmp !== 0 ? $cmp : strcmp(basename($b), basename($a));
+    });
+
+    $pruned = [];
+    foreach (array_slice($files, $keep) as $oldFile) {
+        $base = basename($oldFile);
+        if (@unlink($oldFile)) {
+            $pruned[] = $base;
+        }
+    }
+    return $pruned;
+}
+
+/**
+ * Executes an automated database backup with non-blocking file locking and retention pruning.
+ *
+ * @return array{ran:bool, reason:string, snapshot:?array, pruned:array<int,string>, config:array}
+ */
+function runAutomatedBackup(PDO $pdo, bool $force = false, string $trigger = 'cron'): array {
+    $cfg = getAutoBackupConfig();
+    if (!$force && !isAutoBackupDue($cfg)) {
+        return [
+            'ran'      => false,
+            'reason'   => empty($cfg['enabled']) ? 'disabled' : 'not_due',
+            'snapshot' => null,
+            'pruned'   => [],
+            'config'   => $cfg,
+        ];
+    }
+
+    $lockPath = getBackupStorageDir() . '/.auto_backup.lock';
+    $lockFp = @fopen($lockPath, 'c');
+    if ($lockFp === false || !@flock($lockFp, LOCK_EX | LOCK_NB)) {
+        if ($lockFp !== false) {
+            @fclose($lockFp);
+        }
+        return [
+            'ran'      => false,
+            'reason'   => 'locked',
+            'snapshot' => null,
+            'pruned'   => [],
+            'config'   => $cfg,
+        ];
+    }
+
+    try {
+        // Re-read config inside lock to avoid race condition
+        $cfg = getAutoBackupConfig();
+        if (!$force && !isAutoBackupDue($cfg)) {
+            return [
+                'ran'      => false,
+                'reason'   => empty($cfg['enabled']) ? 'disabled' : 'not_due',
+                'snapshot' => null,
+                'pruned'   => [],
+                'config'   => $cfg,
+            ];
+        }
+
+        $selectedTables = null;
+        if (empty($cfg['include_iot'])) {
+            $allTables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN, 0);
+            $selectedTables = array_values(array_diff($allTables, NT_IOT_PROTECTED_TABLES));
+        }
+
+        $snap = saveServerBackupSnapshot($pdo, 'auto', $selectedTables);
+        $pruned = pruneOldAutoBackups((int)$cfg['retention_count']);
+
+        $nowTs = time();
+        $updatedCfg = saveAutoBackupConfig([
+            'last_run_at'     => date('Y-m-d H:i:s', $nowTs),
+            'last_run_ts'     => $nowTs,
+            'last_status'     => 'success',
+            'last_filename'   => $snap['filename'],
+            'last_error'      => null,
+            'last_trigger'    => $trigger,
+            'total_auto_runs' => ((int)$cfg['total_auto_runs']) + 1,
+        ]);
+
+        if (function_exists('logAuditEvent')) {
+            try {
+                logAuditEvent(
+                    'BACKUP',
+                    'AUTO_BACKUP_CREATED',
+                    sprintf(
+                        "Automated backup '%s' saved (%d tables, %d rows, trigger: %s%s).",
+                        $snap['filename'],
+                        $snap['table_count'],
+                        $snap['row_count'],
+                        $trigger,
+                        !empty($pruned) ? ', pruned ' . count($pruned) . ' old snapshot(s)' : ''
+                    ),
+                    'SUCCESS',
+                    $snap['filename'],
+                    ['trigger' => $trigger, 'pruned' => $pruned, 'size_bytes' => $snap['size_bytes']]
+                );
+            } catch (\Throwable $ignore) {}
+        }
+
+        return [
+            'ran'      => true,
+            'reason'   => 'completed',
+            'snapshot' => $snap,
+            'pruned'   => $pruned,
+            'config'   => $updatedCfg,
+        ];
+    } catch (\Throwable $e) {
+        try {
+            saveAutoBackupConfig([
+                'last_status'  => 'error',
+                'last_error'   => $e->getMessage(),
+                'last_trigger' => $trigger,
+            ]);
+        } catch (\Throwable $ignore) {}
+        throw $e;
+    } finally {
+        @flock($lockFp, LOCK_UN);
+        @fclose($lockFp);
+    }
 }

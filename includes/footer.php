@@ -475,6 +475,21 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
                 if (window.innerWidth < 992) closeMobileSidebar();
             });
         });
+
+        // Opportunistic Automated Backup Check (runs silently at most once per 15 min when online)
+        try {
+            const lastPing = parseInt(sessionStorage.getItem('nt_auto_backup_ping_ts') || '0', 10);
+            if (navigator.onLine && (Date.now() - lastPing) > 15 * 60 * 1000) {
+                sessionStorage.setItem('nt_auto_backup_ping_ts', String(Date.now()));
+                setTimeout(() => {
+                    fetch('<?= sanitize($basePath) ?>/api/auto_backup_tick.php', {
+                        method: 'GET',
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json' }
+                    }).catch(() => {});
+                }, 4000);
+            }
+        } catch (e) {}
     });
     </script>
 
