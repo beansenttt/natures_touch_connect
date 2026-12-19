@@ -1196,7 +1196,13 @@ function showReceipt(order) {
     const svcEl = document.getElementById('receiptServiceMeta');
     if (svcEl) {
         const svcType = order.order_type === 'take_out' ? 'Take-Out' : 'Dine-In';
-        svcEl.textContent = order.table_number ? `${svcType} • Table ${order.table_number}` : svcType;
+        const rawTbl = order.table_number ? String(order.table_number).trim() : '';
+        if (rawTbl) {
+            const hasPrefix = /^(table|garden|booth|patio|counter|vip|bar)\b/i.test(rawTbl);
+            svcEl.textContent = hasPrefix ? `${svcType} • ${rawTbl}` : `${svcType} • Table ${rawTbl}`;
+        } else {
+            svcEl.textContent = svcType;
+        }
     }
 
     const statusBanner = document.getElementById('receiptStatusBanner');
@@ -1771,8 +1777,12 @@ function initFocusMode() {
     if (btnTopbar) btnTopbar.onclick = () => togglePosFocusModeInternal();
 
     window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && document.body.classList.contains('pos-focus-active')) {
-            exitPosFocusModeInternal();
+        if (e.key === 'Escape') {
+            const openModal = document.querySelector('.modal.show');
+            if (openModal) return; // Let Bootstrap dismiss the active modal without exiting Focus Mode
+            if (document.body.classList.contains('pos-focus-active')) {
+                exitPosFocusModeInternal();
+            }
         }
     });
 

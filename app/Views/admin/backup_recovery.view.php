@@ -160,13 +160,13 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                 <div class="col-12 col-lg-5">
                     <div class="p-3 rounded-3 border bg-warm-surface">
                         <div class="small fw-bold text-nt-dark mb-2"><i class="bi bi-activity me-1 text-nt-primary"></i>Scheduler Health</div>
-                        <div class="d-flex justify-content-between small py-1 border-bottom">
+                        <div class="d-flex justify-content-between align-items-center gap-2 small py-1 border-bottom">
                             <span class="text-nt-muted">Last Auto Run</span>
-                            <span class="font-monospace fw-semibold text-nt-dark"><?= $autoCfg['last_run_at'] ? sanitize(date('M j, Y h:i A', (int)$autoCfg['last_run_ts'])) : 'Never yet' ?></span>
+                            <span class="font-monospace fw-semibold text-nt-dark text-end text-nowrap"><?= $autoCfg['last_run_at'] ? sanitize(date('M j, Y h:i A', (int)$autoCfg['last_run_ts'])) : 'Never yet' ?></span>
                         </div>
-                        <div class="d-flex justify-content-between small py-1 border-bottom">
+                        <div class="d-flex justify-content-between align-items-center gap-2 small py-1 border-bottom">
                             <span class="text-nt-muted">Next Scheduled</span>
-                            <span class="font-monospace fw-semibold text-nt-primary"><?= sanitize($autoNextDueLabel) ?></span>
+                            <span class="font-monospace fw-semibold text-nt-primary text-end text-nowrap"><?= sanitize($autoNextDueLabel) ?></span>
                         </div>
                         <div class="d-flex justify-content-between small py-1 border-bottom">
                             <span class="text-nt-muted">Completed Auto Runs</span>
@@ -199,11 +199,11 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
         <!-- Left: Selective / Full Backup Builder -->
         <div class="col-12 col-lg-6">
             <div class="card card-garden h-100">
-                <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="card-title h6 fw-bold mb-0 text-nt-dark">
                         <i class="bi bi-database-down me-2 text-nt-primary"></i>Create Custom / Full Backup
                     </h5>
-                    <div class="d-flex gap-1">
+                    <div class="d-flex gap-1 flex-shrink-0">
                         <button type="button" class="btn btn-xs btn-outline-garden-dark" onclick="toggleAllBackupTables(true)">All</button>
                         <button type="button" class="btn btn-xs btn-outline-secondary" onclick="toggleAllBackupTables(false)">None</button>
                     </div>
@@ -242,11 +242,11 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
         <!-- Right: Upload & Restore SQL Backup -->
         <div class="col-12 col-lg-6">
             <div class="card card-garden h-100">
-                <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center">
+                <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="card-title h6 fw-bold mb-0 text-nt-dark">
                         <i class="bi bi-arrow-counterclockwise me-2 text-nt-wood"></i>Restore from Uploaded .SQL File
                     </h5>
-                    <span class="badge nt-badge-gold rounded-pill">Auto Safety Backup</span>
+                    <span class="badge nt-badge-gold rounded-pill flex-shrink-0">Auto Safety Backup</span>
                 </div>
                 <form method="POST" action="" enctype="multipart/form-data" id="uploadRestoreForm">
                     <?= $csrfField ?>

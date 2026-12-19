@@ -10,7 +10,7 @@
  *    from IndexedDB once connectivity returns, preserving idempotency keys.
  */
 
-const STATIC_CACHE  = 'nt-pos-static-v1';
+const STATIC_CACHE  = 'nt-pos-static-v2';
 const RUNTIME_CACHE = 'nt-pos-runtime-v1';
 const DB_NAME       = 'nt_pos_offline_db';
 const DB_VERSION    = 1;
@@ -140,7 +140,11 @@ self.addEventListener('fetch', (event) => {
                         caches.open(STATIC_CACHE).then((cache) => cache.put(req, clone)).catch(() => {});
                     }
                     return resp;
-                }).catch(() => cached);
+                }).catch(async () => {
+                    if (cached) return cached;
+                    const fallback = await caches.match(req, { ignoreSearch: true });
+                    return fallback || new Response('', { status: 504, statusText: 'Offline' });
+                });
 
                 return cached || networkPromise;
             })

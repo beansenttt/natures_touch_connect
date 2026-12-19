@@ -121,27 +121,29 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
             <div class="card card-garden mb-3">
                 <div class="card-body p-3">
                     <div class="row g-2 align-items-center">
-                        <div class="col-12 col-md-4">
+                        <div class="col-12 col-lg-4">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                                 <input type="text" id="auditSearchInput" class="form-control" placeholder="Search user, action, target, description, IP...">
                             </div>
                         </div>
-                        <div class="col-6 col-md-2">
-                            <select id="auditModuleFilter" class="form-select form-select-sm">
+                        <div class="col-6 col-lg-2">
+                            <select id="auditModuleFilter" class="form-select form-select-sm" aria-label="Filter by module">
                                 <option value="">All Modules</option>
                                 <option value="AUTH">AUTH (Sign-In/Out)</option>
                                 <option value="SECURITY">SECURITY (Alerts)</option>
                                 <option value="POS">POS (Checkouts)</option>
+                                <option value="INVENTORY">INVENTORY (Stock)</option>
                                 <option value="MENU">MENU (Catalog)</option>
                                 <option value="STAFF">STAFF (Accounts)</option>
                                 <option value="GALLERY">GALLERY (Photos)</option>
                                 <option value="IOT">IOT (RFID &amp; Sensors)</option>
+                                <option value="BACKUP">BACKUP (Snapshots)</option>
                                 <option value="PROFILE">PROFILE (Self)</option>
                             </select>
                         </div>
-                        <div class="col-6 col-md-2">
-                            <select id="auditSeverityFilter" class="form-select form-select-sm">
+                        <div class="col-6 col-lg-2">
+                            <select id="auditSeverityFilter" class="form-select form-select-sm" aria-label="Filter by severity">
                                 <option value="">All Severities</option>
                                 <option value="SUCCESS">Success</option>
                                 <option value="INFO">Info</option>
@@ -149,15 +151,15 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                 <option value="DANGER">Danger / Critical</option>
                             </select>
                         </div>
-                        <div class="col-6 col-md-2">
-                            <select id="auditDateFilter" class="form-select form-select-sm">
+                        <div class="col-6 col-lg-2">
+                            <select id="auditDateFilter" class="form-select form-select-sm" aria-label="Filter by date range">
                                 <option value="all">All Dates</option>
                                 <option value="today">Today (<?= date('M d') ?>)</option>
                                 <option value="7d">Last 7 Days</option>
                                 <option value="30d">Last 30 Days</option>
                             </select>
                         </div>
-                        <div class="col-6 col-md-2 text-end d-flex justify-content-end align-items-center gap-2">
+                        <div class="col-6 col-lg-2 text-end d-flex justify-content-end align-items-center gap-2">
                             <button type="button" id="resetAuditFiltersBtn" class="btn btn-outline-garden-dark btn-sm w-100">
                                 <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
                             </button>
@@ -174,17 +176,17 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-garden table-hover align-middle mb-0" id="auditTable">
+                        <table class="table table-garden table-hover align-middle mb-0 table-sm" id="auditTable">
                             <thead>
                                 <tr>
-                                    <th class="ps-3" style="width: 155px;">Timestamp</th>
-                                    <th style="width: 190px;">Actor</th>
-                                    <th style="width: 160px;">Module / Event</th>
-                                    <th style="width: 130px;">Target</th>
+                                    <th class="ps-3" style="width: 122px;">Timestamp</th>
+                                    <th style="width: 145px;">Actor</th>
+                                    <th style="width: 135px;">Module / Event</th>
+                                    <th style="width: 118px;">Target</th>
                                     <th>Description</th>
-                                    <th style="width: 95px;">Severity</th>
-                                    <th style="width: 115px;">IP Address</th>
-                                    <th class="pe-3 text-end" style="width: 75px;">Inspect</th>
+                                    <th style="width: 82px;">Severity</th>
+                                    <th style="width: 100px;">IP Address</th>
+                                    <th class="pe-3 text-end" style="width: 60px;">Inspect</th>
                                 </tr>
                             </thead>
                             <tbody id="auditTableBody">
@@ -203,15 +205,17 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                         };
                                         $mod = strtoupper((string)$log['module']);
                                         $modIcon = match ($mod) {
-                                            'AUTH'     => 'bi-key-fill text-nt-primary',
-                                            'SECURITY' => 'bi-shield-exclamation text-danger',
-                                            'POS'      => 'bi-calculator-fill text-nt-primary',
-                                            'MENU'     => 'bi-journal-bookmark-fill text-nt-secondary',
-                                            'STAFF'    => 'bi-people-fill text-nt-wood',
-                                            'GALLERY'  => 'bi-images text-nt-gold',
-                                            'IOT'      => 'bi-cpu-fill text-nt-primary',
-                                            'PROFILE'  => 'bi-person-lines-fill text-nt-muted',
-                                            default    => 'bi-hdd-stack text-nt-muted',
+                                            'AUTH'      => 'bi-key-fill text-nt-primary',
+                                            'SECURITY'  => 'bi-shield-exclamation text-danger',
+                                            'POS'       => 'bi-calculator-fill text-nt-primary',
+                                            'INVENTORY' => 'bi-box-seam-fill text-nt-secondary',
+                                            'MENU'      => 'bi-journal-bookmark-fill text-nt-secondary',
+                                            'STAFF'     => 'bi-people-fill text-nt-wood',
+                                            'GALLERY'   => 'bi-images text-nt-gold',
+                                            'IOT'       => 'bi-cpu-fill text-nt-primary',
+                                            'BACKUP'    => 'bi-database-fill-gear text-nt-primary',
+                                            'PROFILE'   => 'bi-person-lines-fill text-nt-muted',
+                                            default     => 'bi-hdd-stack text-nt-muted',
                                         };
                                         $tsUnix = strtotime((string)$log['created_at']) ?: time();
                                         $dateIso = date('Y-m-d', $tsUnix);
@@ -228,10 +232,10 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                             <div class="text-nt-muted font-monospace tabular-nums" style="font-size: 0.72rem;"><i class="bi bi-clock me-1"></i><?= sanitize($timeFormatted) ?></div>
                                         </td>
                                         <td class="audit-td-actor">
-                                            <div class="fw-bold text-nt-dark small text-truncate" style="max-width: 175px;"><?= sanitize((string)$log['full_name']) ?></div>
-                                            <div class="d-flex align-items-center gap-1">
-                                                <span class="text-nt-muted font-monospace" style="font-size: 0.72rem;">@<?= sanitize((string)$log['username']) ?></span>
-                                                <span class="badge nt-badge-neutral rounded-pill" style="font-size: 0.62rem;"><?= sanitize(strtoupper((string)$log['user_role'])) ?></span>
+                                            <div class="fw-bold text-nt-dark small text-truncate" style="max-width: 138px;" title="<?= sanitize((string)$log['full_name']) ?>"><?= sanitize((string)$log['full_name']) ?></div>
+                                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                                <span class="text-nt-muted font-monospace" style="font-size: 0.7rem;">@<?= sanitize((string)$log['username']) ?></span>
+                                                <span class="badge nt-badge-neutral rounded-pill" style="font-size: 0.6rem;"><?= sanitize(strtoupper((string)$log['user_role'])) ?></span>
                                             </div>
                                         </td>
                                         <td class="audit-td-module">
@@ -239,17 +243,17 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                                 <i class="bi <?= $modIcon ?>"></i>
                                                 <span><?= sanitize($mod) ?></span>
                                             </div>
-                                            <code class="text-nt-muted" style="font-size: 0.7rem;"><?= sanitize((string)$log['action']) ?></code>
+                                            <code class="text-nt-muted d-inline-block text-break" style="font-size: 0.68rem;"><?= sanitize((string)$log['action']) ?></code>
                                         </td>
                                         <td class="audit-td-target">
                                             <?php if (!empty($log['target_ref'])): ?>
-                                                <span class="badge nt-badge-neutral font-monospace"><?= sanitize((string)$log['target_ref']) ?></span>
+                                                <span class="badge nt-badge-neutral font-monospace text-truncate d-inline-block" style="max-width: 118px;" title="<?= sanitize((string)$log['target_ref']) ?>"><?= sanitize((string)$log['target_ref']) ?></span>
                                             <?php else: ?>
                                                 <span class="text-nt-muted small">&mdash;</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="audit-td-desc">
-                                            <div class="small text-nt-dark" style="line-height: 1.4;"><?= sanitize((string)$log['description']) ?></div>
+                                            <div class="small text-nt-dark text-break" style="line-height: 1.38;"><?= sanitize((string)$log['description']) ?></div>
                                         </td>
                                         <td class="audit-td-severity">
                                             <span class="badge rounded-pill <?= $sevBadge ?>" style="font-size: 0.7rem;"><?= sanitize($sev) ?></span>
@@ -295,20 +299,20 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
             <div class="card card-garden mb-3">
                 <div class="card-body p-3">
                     <div class="row g-2 align-items-center">
-                        <div class="col-12 col-md-5">
+                        <div class="col-12 col-lg-5">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                                 <input type="text" id="posLogSearchInput" class="form-control" placeholder="Search Order # (e.g. NT-...), cashier, or dish name...">
                             </div>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <select id="posLogMethodFilter" class="form-select form-select-sm">
+                        <div class="col-7 col-lg-4">
+                            <select id="posLogMethodFilter" class="form-select form-select-sm" aria-label="Filter by payment method">
                                 <option value="">All Payment Methods</option>
                                 <option value="cash">Cash</option>
                                 <option value="gcash">GCash</option>
                             </select>
                         </div>
-                        <div class="col-6 col-md-4 text-end d-flex justify-content-end align-items-center gap-2">
+                        <div class="col-5 col-lg-3 text-end d-flex justify-content-end align-items-center gap-2">
                             <span class="badge nt-badge-sage rounded-pill py-2 px-3 font-monospace" id="posLogVisibleCounter">
                                 <?= $totalOrdersCount ?> orders
                             </span>
@@ -369,10 +373,10 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                         ];
                                     ?>
                                     <tr class="pos-log-row" data-method="<?= sanitize($methodLower) ?>">
-                                        <td class="ps-3 fw-bold text-nt-dark">
+                                        <td class="ps-3 fw-bold text-nt-dark text-nowrap">
                                             <code class="text-nt-primary fw-bold"><?= sanitize((string)$ord['order_ref']) ?></code>
                                         </td>
-                                        <td>
+                                        <td class="text-nowrap">
                                             <div class="small fw-semibold text-nt-dark font-monospace tabular-nums"><?= sanitize($ordDate) ?></div>
                                             <div class="text-nt-muted font-monospace tabular-nums" style="font-size: 0.72rem;"><?= sanitize($ordTime) ?></div>
                                         </td>
@@ -503,9 +507,9 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
 <div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-sm">
         <div class="modal-content">
-            <div class="modal-body p-4 receipt-paper" id="receiptContent">
-                <div class="text-center mb-3">
-                    <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="52" height="52" class="nt-logo-receipt mb-2">
+            <div class="modal-body p-3 receipt-paper" id="receiptContent">
+                <div class="text-center mb-2">
+                    <img src="<?= sanitize(getLogoUrl()) ?>" alt="Nature's Touch" width="44" height="44" class="nt-logo-receipt mb-1">
                     <h5 class="fw-bold mb-0">Nature's Touch</h5>
                     <p class="mb-0 small fw-semibold text-nt-primary">Garden Food &amp; Cafe</p>
                     <p class="small text-nt-muted pb-2 mb-2" style="border-bottom: 1px dashed var(--nt-border);">Camalig St., Brgy. Bilaran, Nasugbu, Batangas</p>
@@ -523,7 +527,7 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                     </div>
                 </div>
 
-                <table class="table table-sm table-borderless small mb-3">
+                <table class="table table-sm table-borderless small mb-2">
                     <thead>
                         <tr style="border-bottom: 1px dashed var(--nt-border);">
                             <th>Qty</th>
@@ -543,17 +547,17 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                         <span class="text-nt-muted">Tax:</span>
                         <span id="receiptTax" class="font-monospace"></span>
                     </div>
-                    <div class="d-flex justify-content-between mb-2">
+                    <div class="d-flex justify-content-between mb-1">
                         <span class="text-nt-muted">Discount:</span>
                         <span id="receiptDiscount" class="font-monospace"></span>
                     </div>
-                    <div class="d-flex justify-content-between fw-bold fs-6 receipt-divider pt-2 mb-3">
+                    <div class="d-flex justify-content-between fw-bold fs-6 receipt-divider pt-2 mb-2">
                         <span>TOTAL:</span>
                         <span id="receiptTotal" class="font-monospace text-nt-primary"></span>
                     </div>
                 </div>
 
-                <div class="receipt-divider pt-2 small mb-4">
+                <div class="receipt-divider pt-2 small mb-2">
                     <div class="d-flex justify-content-between mb-1">
                         <span id="receiptPaymentMethodLabel" class="text-nt-muted">Cash Tendered:</span>
                         <span id="receiptTendered" class="font-monospace"></span>
@@ -564,7 +568,7 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                     </div>
                 </div>
 
-                <div class="text-center small fst-italic text-nt-muted">
+                <div class="text-center small fst-italic text-nt-muted pt-1">
                     Thank you for dining with us!<br>
                     <span class="fw-semibold">Sip Happy, Live Fresh</span>
                 </div>

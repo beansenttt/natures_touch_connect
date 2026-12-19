@@ -330,11 +330,11 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
         setInterval(updateLiveClock, 1000);
         updateLiveClock();
 
-        // Expand sidebar when logo/brand is clicked while minimized
+        // Expand sidebar when logo/brand is clicked while minimized on desktop
         const brandLink = document.getElementById('sidebarBrandLink');
         if (brandLink) {
             brandLink.addEventListener('click', function(e) {
-                if (document.body.classList.contains('sidebar-collapsed')) {
+                if (window.innerWidth >= 992 && document.body.classList.contains('sidebar-collapsed')) {
                     e.preventDefault();
                     e.stopPropagation();
                     toggleDesktopSidebar();
@@ -473,6 +473,38 @@ $isStaffPortal = (str_contains($currentScript, '/admin/') || str_contains($curre
         sidebar.querySelectorAll('.sidebar-link, [data-bs-target="#userProfileModal"], .user-profile-menu a.dropdown-item').forEach(el => {
             el.addEventListener('click', () => {
                 if (window.innerWidth < 992) closeMobileSidebar();
+            });
+        });
+
+        // Close mobile drawer on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('show-mobile')) {
+                closeMobileSidebar();
+            }
+        });
+
+        // Sync desktop/mobile sidebar state cleanly across viewport resizes
+        window.addEventListener('resize', function() {
+            if (window.innerWidth >= 992) {
+                if (sidebar.classList.contains('show-mobile')) {
+                    closeMobileSidebar();
+                }
+                if (localStorage.getItem('nt_sidebar_collapsed') === 'true') {
+                    document.body.classList.add('sidebar-collapsed');
+                }
+            } else {
+                document.body.classList.remove('sidebar-collapsed');
+            }
+        });
+
+        // Clear cached POS runtime shell from Service Worker on any staff sign-out (desktop or mobile)
+        document.querySelectorAll('a[href*="/auth/logout.php"]').forEach(link => {
+            link.addEventListener('click', () => {
+                try {
+                    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_POS_CACHE' });
+                    }
+                } catch (e) {}
             });
         });
 

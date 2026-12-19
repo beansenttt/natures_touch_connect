@@ -15,20 +15,20 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
             </div>
             <p class="text-nt-muted small mb-0">Real-time cafe sales, inventory alerts, and analytics &bull; Select any metric card to inspect details.</p>
         </div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <a href="<?= sanitize($basePath) ?>/admin/dashboard.php?export=sales_csv&amp;from=<?= urlencode($rangeFrom) ?>&amp;to=<?= urlencode($rangeTo) ?>" class="btn btn-outline-garden-dark btn-sm text-nowrap">
+        <div class="d-flex flex-wrap flex-xl-nowrap align-items-center gap-1 gap-xxl-2 flex-shrink-0">
+            <a href="<?= sanitize($basePath) ?>/admin/dashboard.php?export=sales_csv&amp;from=<?= urlencode($rangeFrom) ?>&amp;to=<?= urlencode($rangeTo) ?>" class="btn btn-outline-garden-dark btn-sm text-nowrap px-2">
                 <i class="bi bi-file-earmark-spreadsheet me-1 text-nt-primary"></i> Export Sales CSV
             </a>
-            <a href="<?= sanitize($basePath) ?>/admin/manage_inventory.php" class="btn btn-outline-garden-dark btn-sm text-nowrap">
+            <a href="<?= sanitize($basePath) ?>/admin/manage_inventory.php" class="btn btn-outline-garden-dark btn-sm text-nowrap px-2">
                 <i class="bi bi-box-seam me-1"></i> Inventory
                 <?php if ($invSummary['alert_count'] > 0): ?>
                     <span class="badge bg-danger rounded-pill ms-1"><?= $invSummary['alert_count'] ?></span>
                 <?php endif; ?>
             </a>
-            <a href="<?= sanitize($basePath) ?>/admin/iot_monitor.php" class="btn btn-outline-garden-dark btn-sm text-nowrap">
+            <a href="<?= sanitize($basePath) ?>/admin/iot_monitor.php" class="btn btn-outline-garden-dark btn-sm text-nowrap px-2">
                 <i class="bi bi-cpu me-1"></i> IoT &amp; Attendance
             </a>
-            <a href="<?= sanitize($basePath) ?>/pos/terminal.php" class="btn btn-garden btn-sm text-nowrap">
+            <a href="<?= sanitize($basePath) ?>/pos/terminal.php" class="btn btn-garden btn-sm text-nowrap px-2">
                 <i class="bi bi-calculator me-1"></i> Open POS
             </a>
         </div>

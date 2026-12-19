@@ -592,6 +592,23 @@ textarea:focus-visible,
 .navbar-garden .nav-link:not(.nav-hotline-pill).active::after {
     width: 68%;
 }
+@media (max-width: 991.98px) {
+    .navbar-garden .navbar-collapse .nav-link:not(.nav-hotline-pill)::after {
+        display: none;
+    }
+    .navbar-garden .navbar-collapse .nav-link:not(.nav-hotline-pill) {
+        display: inline-flex;
+        align-items: center;
+        width: fit-content;
+        padding: 0.48rem 0.9rem;
+        border-radius: 10px;
+    }
+    .navbar-garden .navbar-collapse .nav-link:not(.nav-hotline-pill).active {
+        background: rgba(212, 154, 74, 0.24);
+        border: 1px solid rgba(212, 154, 74, 0.45);
+        color: #FFF8E7 !important;
+    }
+}
 .navbar-garden .nav-link:hover,
 .navbar-garden .nav-link.active {
     color: #ffffff !important;
@@ -1271,6 +1288,7 @@ textarea:focus-visible,
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center 20%;
     display: block;
     transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -3008,41 +3026,50 @@ body.pos-focus-active .pos-wrapper {
 
 /* Admin Staggered Entrance & Subtle Sidebar Hover */
 @keyframes adminCardIn {
-    from { opacity: 0; transform: translate3d(0, 16px, 0); }
+    from { opacity: 0; transform: translate3d(0, 8px, 0); }
     to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.admin-anim-1 { animation: adminCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both; }
-.admin-anim-2 { animation: adminCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both; }
-.admin-anim-3 { animation: adminCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
-.admin-anim-4 { animation: adminCardIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }
-.admin-anim-5 { animation: adminCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both; }
-.admin-anim-6 { animation: adminCardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both; }
+.admin-anim-1 { animation: adminCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.01s both; }
+.admin-anim-2 { animation: adminCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.03s both; }
+.admin-anim-3 { animation: adminCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+.admin-anim-4 { animation: adminCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both; }
+.admin-anim-5 { animation: adminCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.09s both; }
+.admin-anim-6 { animation: adminCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.11s both; }
 
-/* Show topbar expand button ONLY when desktop sidebar is collapsed (no duplicate toggles!) */
-body:not(.sidebar-collapsed) #sidebarToggleDesktopNav {
-    display: none !important;
+/* Show topbar expand button ONLY on desktop when sidebar is collapsed (never on tablet/phone!) */
+@media (min-width: 992px) {
+    body:not(.sidebar-collapsed) #sidebarToggleDesktopNav {
+        display: none !important;
+    }
+    body.sidebar-collapsed #sidebarToggleDesktopNav {
+        display: inline-flex !important;
+    }
 }
-body.sidebar-collapsed #sidebarToggleDesktopNav {
-    display: inline-flex !important;
+@media (max-width: 991.98px) {
+    #sidebarToggleDesktopNav {
+        display: none !important;
+    }
 }
 
-/* Fix Uniform Filter Bar Alignment & Prevent Mobile Select Text Wrapping */
+/* Fix Uniform Filter Bar Alignment, Single Crisp Chevron & Prevent Select Text Collision */
 .form-select,
 .form-select-sm {
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
     appearance: none !important;
+    min-width: 0;
     line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%231B4332' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") !important;
     background-repeat: no-repeat !important;
-    background-size: 14px 10px !important;
+    background-size: 13px 10px !important;
 }
 .form-select-sm {
     height: 36px;
     min-height: 36px;
-    padding: 0.25rem 2rem 0.25rem 0.68rem !important;
+    padding: 0.25rem 2.1rem 0.25rem 0.68rem !important;
     font-size: 0.83rem !important;
     background-position: right 0.65rem center !important;
 }
@@ -3154,14 +3181,25 @@ body.sidebar-collapsed #sidebarToggleDesktopNav {
     }
     .audit-tabs-bar {
         display: grid !important;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.5rem !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.45rem !important;
+        width: 100%;
+    }
+    .audit-tabs-bar .nav-item {
+        min-width: 0;
     }
     .audit-tabs-bar .nav-link {
         width: 100%;
-        padding: 0.55rem 0.65rem !important;
-        font-size: 0.82rem;
+        min-width: 0;
+        padding: 0.48rem 0.45rem !important;
+        font-size: 0.77rem !important;
+        gap: 0.3rem !important;
         white-space: nowrap;
+        overflow: hidden;
+    }
+    .audit-tabs-bar .nav-link .badge {
+        font-size: 0.68rem !important;
+        padding: 0.2em 0.45em !important;
     }
 }
 
@@ -3297,6 +3335,9 @@ body.sidebar-collapsed .sidebar-link:hover {
 @media (max-width: 991.98px) {
     .app-sidebar:not(.show-mobile) {
         transform: translateX(-100%) !important;
+        visibility: hidden !important;
+        box-shadow: none !important;
+        pointer-events: none !important;
     }
     .app-sidebar {
         transform: translateX(-100%);
@@ -3312,6 +3353,28 @@ body.sidebar-collapsed .sidebar-link:hover {
     }
     .app-sidebar.show-mobile {
         transform: translateX(0) !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        box-shadow: 4px 0 24px rgba(9, 26, 18, 0.28) !important;
+    }
+    /* POS Category Pills -> sleek single-row horizontal scroll on Tablet & Phone */
+    .pos-category-pills-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+    }
+    .pos-category-pills-wrap::-webkit-scrollbar {
+        display: none;
+    }
+    .pos-category-pills-wrap #posCategoryTabs {
+        flex-wrap: nowrap !important;
+        gap: 0.35rem;
+        width: max-content;
+    }
+    .pos-category-pills-wrap #posCategoryTabs .nav-link {
+        white-space: nowrap;
+        flex-shrink: 0;
     }
     .app-main-content,
     body.sidebar-collapsed .app-main-content {
@@ -4651,59 +4714,200 @@ html.nt-anim-ready .nt-reveal-scale.is-visible {
         font-size: 1.25rem !important;
     }
     .kpi-db-name {
-        font-size: 0.78rem !important;
-        word-break: break-all !important;
+        font-size: 0.74rem !important;
+        word-break: normal !important;
+        overflow-wrap: anywhere !important;
         white-space: normal !important;
         overflow: visible !important;
         text-overflow: clip !important;
     }
 }
 
-/* Responsive Card Layout for Menu, Inventory & Recent POS Activity on Tablet & Phone (<= 991.98px) */
+/* Keep Desktop Audit Table compact within 1440px (zero horizontal overflow) & contain Chart.js canvases */
+#auditTable {
+    width: 100%;
+    font-size: 0.82rem;
+}
+#auditTable th,
+#auditTable td {
+    padding: 0.5rem 0.45rem;
+}
+.iot-chart-wrap {
+    max-width: 100%;
+    overflow: hidden;
+}
+.iot-chart-wrap canvas {
+    max-width: 100% !important;
+}
+
+/* Responsive Card Layout for Admin Tables on Tablet & Phone (<= 991.98px) */
 @media (max-width: 991.98px) {
     .mobile-card-wrapper,
     .card:has(#menuTable),
-    .card:has(#inventoryTable) {
+    .card:has(#inventoryTable),
+    .card:has(#movementLogTable),
+    .card:has(#staffTable),
+    .card:has(#auditTable),
+    .card:has(#posLogsTable) {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
     }
     .mobile-card-wrapper > .card-body,
     .card:has(#menuTable) > .card-body,
-    .card:has(#inventoryTable) > .card-body {
+    .card:has(#inventoryTable) > .card-body,
+    .card:has(#movementLogTable) > .card-body,
+    .card:has(#staffTable) > .card-body,
+    .card:has(#auditTable) > .card-body,
+    .card:has(#posLogsTable) > .card-body {
         padding: 0 !important;
         background: transparent !important;
     }
     .mobile-card-wrapper .table-responsive,
     .card:has(#menuTable) .table-responsive,
     .card:has(#inventoryTable) .table-responsive,
-    .card:has(#recentPosTable) .table-responsive {
+    .card:has(#movementLogTable) .table-responsive,
+    .card:has(#staffTable) .table-responsive,
+    .card:has(#auditTable) .table-responsive,
+    .card:has(#posLogsTable) .table-responsive,
+    .card:has(#recentPosTable) .table-responsive,
+    .card:has(#backupSnapshotsTable) .table-responsive,
+    .card:has(#liveDbTablesTable) .table-responsive {
         overflow: visible !important;
     }
 
-    /* Menu Catalog cards on Tablet (768px) as well as Phone */
+    /* Reset table chrome across all responsive card tables on Tablet & Phone */
     #menuTable, #menuTable td, #menuTable th,
     #inventoryTable, #inventoryTable td, #inventoryTable th,
-    #recentPosTable, #recentPosTable td, #recentPosTable th {
+    #movementLogTable, #movementLogTable td, #movementLogTable th,
+    #staffTable, #staffTable td, #staffTable th,
+    #auditTable, #auditTable td, #auditTable th,
+    #posLogsTable, #posLogsTable td, #posLogsTable th,
+    #recentPosTable, #recentPosTable td, #recentPosTable th,
+    #backupSnapshotsTable, #backupSnapshotsTable td, #backupSnapshotsTable th,
+    #liveDbTablesTable, #liveDbTablesTable td, #liveDbTablesTable th {
         border: none !important;
         box-shadow: none !important;
         background-color: transparent !important;
     }
-    #menuTable, #inventoryTable, #recentPosTable {
+    #menuTable, #inventoryTable, #movementLogTable, #staffTable, #auditTable, #posLogsTable, #recentPosTable, #backupSnapshotsTable, #liveDbTablesTable {
         display: block !important;
         width: 100% !important;
     }
-    #menuTable thead, #inventoryTable thead, #recentPosTable thead {
+    #menuTable thead, #inventoryTable thead, #movementLogTable thead, #staffTable thead, #auditTable thead, #posLogsTable thead, #recentPosTable thead, #backupSnapshotsTable thead, #liveDbTablesTable thead {
         display: none !important;
     }
     #menuTable tbody#menuTableBody,
     #inventoryTable tbody,
+    #movementLogTable tbody,
+    #staffTable tbody,
+    #auditTable tbody,
+    #posLogsTable tbody,
     #recentPosTable tbody {
         display: flex !important;
         flex-direction: column !important;
         gap: 0.7rem !important;
         width: 100% !important;
     }
+
+    /* Staff Accounts cards on Tablet & Phone */
+    #staffTable tbody tr.staff-row:not([style*="display: none"]) {
+        display: grid !important;
+        grid-template-columns: 1fr auto !important;
+        gap: 0.35rem 0.65rem !important;
+        background: var(--nt-white) !important;
+        border: 1px solid var(--nt-border) !important;
+        border-radius: 14px !important;
+        padding: 0.85rem !important;
+        box-shadow: var(--shadow-xs) !important;
+        align-items: center !important;
+    }
+    #staffTable tr.staff-row .staff-td-num { display: none !important; }
+    #staffTable tr.staff-row .staff-td-user { grid-column: 1; grid-row: 1; padding: 0 !important; min-width: 0; }
+    #staffTable tr.staff-row .staff-td-role { grid-column: 2; grid-row: 1; padding: 0 !important; text-align: right; }
+    #staffTable tr.staff-row .staff-td-name { grid-column: 1; grid-row: 2; padding: 0 !important; min-width: 0; }
+    #staffTable tr.staff-row .staff-td-status { grid-column: 2; grid-row: 2; padding: 0 !important; text-align: right; }
+    #staffTable tr.staff-row .staff-td-login {
+        grid-column: 1 / -1; grid-row: 3; padding: 0.55rem 0 0 !important;
+        border-top: 1px solid var(--nt-border-subtle) !important;
+    }
+    #staffTable tr.staff-row .staff-td-login::before { content: 'Last login: '; font-weight: 600; }
+    #staffTable tr.staff-row .staff-td-created { grid-column: 1; grid-row: 4; padding: 0 !important; }
+    #staffTable tr.staff-row .staff-td-created::before { content: 'Joined: '; font-weight: 600; }
+    #staffTable tr.staff-row .staff-td-actions {
+        grid-column: 2; grid-row: 4; padding: 0 !important;
+        display: flex !important; justify-content: flex-end; gap: 0.35rem;
+    }
+
+    /* Audit Events & POS Receipt Logs cards on Tablet & Phone */
+    #auditTable tbody tr.audit-row:not([style*="display: none"]),
+    #posLogsTable tbody tr.pos-log-row:not([style*="display: none"]) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        gap: 0.35rem 0.65rem !important;
+        background: var(--nt-white) !important;
+        border: 1px solid var(--nt-border) !important;
+        border-radius: 14px !important;
+        padding: 0.85rem !important;
+        box-shadow: var(--shadow-xs) !important;
+        align-items: center !important;
+    }
+    #auditTable tr.audit-row td,
+    #posLogsTable tr.pos-log-row td { padding: 0 !important; min-width: 0; max-width: none !important; }
+    #auditTable tr.audit-row .audit-td-desc {
+        grid-column: 1 / -1 !important;
+        padding: 0.45rem 0 !important;
+        border-top: 1px solid var(--nt-border-subtle) !important;
+        border-bottom: 1px solid var(--nt-border-subtle) !important;
+    }
+
+    /* Stock Movement Log cards on Tablet & Phone */
+    #movementLogTable tbody tr.move-row:not([style*="display: none"]) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        gap: 0.35rem 0.65rem !important;
+        background: var(--nt-white) !important;
+        border: 1px solid var(--nt-border) !important;
+        border-radius: 14px !important;
+        padding: 0.85rem !important;
+        box-shadow: var(--shadow-xs) !important;
+        align-items: center !important;
+    }
+    #movementLogTable tr.move-row td { padding: 0 !important; min-width: 0; white-space: normal !important; }
+    #movementLogTable tr.move-row .mv-td-ing { grid-column: 1; grid-row: 1; }
+    #movementLogTable tr.move-row .mv-td-delta { grid-column: 2; grid-row: 1; text-align: right; font-size: 0.95rem; }
+    #movementLogTable tr.move-row .mv-td-type { grid-column: 1; grid-row: 2; }
+    #movementLogTable tr.move-row .mv-td-flow { grid-column: 2; grid-row: 2; text-align: right; }
+    #movementLogTable tr.move-row .mv-td-remarks {
+        grid-column: 1 / -1; grid-row: 3;
+        padding: 0.4rem 0 0 !important;
+        border-top: 1px solid var(--nt-border-subtle) !important;
+    }
+    #movementLogTable tr.move-row .mv-td-time { grid-column: 1; grid-row: 4; font-size: 0.72rem !important; }
+    #movementLogTable tr.move-row .mv-td-user { grid-column: 2; grid-row: 4; text-align: right; font-size: 0.74rem !important; color: var(--nt-muted); }
+
+    /* Backup & Recovery tables -> compact stacked cards on Tablet & Phone */
+    #backupSnapshotsTable tbody, #liveDbTablesTable tbody {
+        display: flex !important; flex-direction: column !important; gap: 0.6rem !important;
+        padding: 0.75rem !important;
+    }
+    #backupSnapshotsTable tbody tr.snap-row,
+    #liveDbTablesTable tbody tr.dbtbl-row {
+        display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 0.3rem 0.5rem !important;
+        background: var(--nt-surface) !important; border: 1px solid var(--nt-border) !important;
+        border-radius: 12px !important; padding: 0.75rem !important; align-items: center !important;
+    }
+    #backupSnapshotsTable tr.snap-row td,
+    #liveDbTablesTable tr.dbtbl-row td { padding: 0 !important; min-width: 0; }
+    #backupSnapshotsTable tr.snap-row .snap-td-name { grid-column: 1 / -1; word-break: break-all; }
+    #backupSnapshotsTable tr.snap-row .snap-td-actions {
+        grid-column: 1 / -1; display: flex !important; justify-content: flex-end; gap: 0.35rem;
+        padding-top: 0.45rem !important; border-top: 1px solid var(--nt-border-subtle) !important;
+    }
+    #liveDbTablesTable tr.dbtbl-row .dbtbl-td-name { grid-column: 1; word-break: break-all; }
+    #liveDbTablesTable tr.dbtbl-row .dbtbl-td-rows { grid-column: 2; text-align: right; }
+    #liveDbTablesTable tr.dbtbl-row .dbtbl-td-engine { grid-column: 1; }
+    #liveDbTablesTable tr.dbtbl-row .dbtbl-td-size { grid-column: 2; text-align: right; }
     #menuTable tbody#menuTableBody tr.menu-row:not([style*="display: none"]) {
         display: grid !important;
         grid-template-columns: 54px 1fr auto !important;

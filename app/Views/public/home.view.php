@@ -382,7 +382,7 @@ function openGalleryLightbox(title, desc, photoUrl, badge) {
                 <div class="contact-map-clean">
                     <iframe
                         title="Nature's Touch Garden Food &amp; Cafe Map"
-                        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d1936.0!2d120.6823476!3d14.0554059!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x33bd97a090c1b8b3%3A0xf9c5a65f7165bf02!2sNature%E2%80%99s%20Touch%20Garden!5e0!3m2!1sen!2sph!4v1733229000000!5m2!1sen!2sph"
+                        src="https://maps.google.com/maps?q=14.0554059,120.6823476+(Nature%27s%20Touch%20Garden%20Food%20%26%20Cafe)&amp;hl=en&amp;z=17&amp;output=embed"
                         width="100%"
                         height="450"
                         allowfullscreen=""

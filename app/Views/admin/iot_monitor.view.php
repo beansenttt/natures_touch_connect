@@ -159,31 +159,31 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
 
             <!-- Side-by-Side Temperature & Humidity Charts -->
             <div class="row g-3 mb-3">
-                <div class="col-12 col-lg-6">
-                    <div class="card card-garden h-100">
-                        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center gap-2">
+                <div class="col-12 col-lg-6 min-w-0">
+                    <div class="card card-garden h-100 overflow-hidden">
+                        <div class="card-header py-3 px-3 px-md-4 d-flex justify-content-between align-items-center gap-2">
                             <h5 class="card-title h6 fw-bold mb-0 text-nt-dark">
                                 <i class="bi bi-thermometer-half me-2 text-nt-wood"></i>Temperature Trend (&deg;C)
                             </h5>
-                            <span class="badge nt-badge-gold rounded-pill font-monospace" id="iotTempAvgBadge">Avg --</span>
+                            <span class="badge nt-badge-gold rounded-pill font-monospace flex-shrink-0" id="iotTempAvgBadge">Avg --</span>
                         </div>
                         <div class="card-body p-3 p-md-4">
-                            <div style="height: 270px; position: relative;">
+                            <div class="iot-chart-wrap" style="height: 270px; position: relative; width: 100%; overflow: hidden;">
                                 <canvas id="iotTempChart"></canvas>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="col-12 col-lg-6">
-                    <div class="card card-garden h-100">
-                        <div class="card-header py-3 px-4 d-flex justify-content-between align-items-center gap-2">
+                <div class="col-12 col-lg-6 min-w-0">
+                    <div class="card card-garden h-100 overflow-hidden">
+                        <div class="card-header py-3 px-3 px-md-4 d-flex justify-content-between align-items-center gap-2">
                             <h5 class="card-title h6 fw-bold mb-0 text-nt-dark">
                                 <i class="bi bi-droplet-half me-2 text-nt-primary"></i>Humidity Trend (% RH)
                             </h5>
-                            <span class="badge nt-badge-sage rounded-pill font-monospace" id="iotHumAvgBadge">Avg --</span>
+                            <span class="badge nt-badge-sage rounded-pill font-monospace flex-shrink-0" id="iotHumAvgBadge">Avg --</span>
                         </div>
                         <div class="card-body p-3 p-md-4">
-                            <div style="height: 270px; position: relative;">
+                            <div class="iot-chart-wrap" style="height: 270px; position: relative; width: 100%; overflow: hidden;">
                                 <canvas id="iotHumChart"></canvas>
                             </div>
                         </div>

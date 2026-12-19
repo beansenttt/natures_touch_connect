@@ -130,13 +130,13 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
             <div class="card card-garden mb-3">
                 <div class="card-body p-3">
                     <div class="row g-2 align-items-center">
-                        <div class="col-12 col-md-5">
+                        <div class="col-12 col-lg-5">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                                 <input type="text" id="invSearch" class="form-control" placeholder="Search ingredient, syrup, cup...">
                             </div>
                         </div>
-                        <div class="col-6 col-md-4">
+                        <div class="col-6 col-lg-4">
                             <select id="invSecFilter" class="form-select form-select-sm" aria-label="Filter by section">
                                 <option value="">All Sections (<?= $summary['section_count'] ?>)</option>
                                 <?php foreach ($sectionNames as $sec): ?>
@@ -144,7 +144,7 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-6 col-md-3">
+                        <div class="col-6 col-lg-3">
                             <select id="invStateFilter" class="form-select form-select-sm" aria-label="Filter by stock status">
                                 <option value="">All Stock States</option>
                                 <option value="low">Low Stock (&le; Threshold)</option>
@@ -344,10 +344,10 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                 </div>
             </div>
 
-            <div class="card card-garden">
+            <div class="card card-garden mobile-card-wrapper">
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-garden table-hover align-middle mb-0 table-sm">
+                        <table class="table table-garden table-hover align-middle mb-0 table-sm" id="movementLogTable">
                             <thead>
                                 <tr>
                                     <th class="ps-3">Timestamp</th>
@@ -381,25 +381,25 @@ require NT_APP_DIR . '/Views/layouts/navbar.php';
                                         $searchKey = strtolower(trim($mv['ingredient_name'] . ' ' . $mv['section'] . ' ' . ($mv['remarks'] ?? '') . ' ' . ($mv['actor_name'] ?? '')));
                                     ?>
                                     <tr class="move-row" data-type="<?= sanitize($mType) ?>" data-search="<?= sanitize($searchKey) ?>">
-                                        <td class="ps-3 small text-nt-muted font-monospace text-nowrap"><?= date('M j, Y h:i A', strtotime($mv['created_at'])) ?></td>
-                                        <td>
+                                        <td class="mv-td-time ps-3 small text-nt-muted font-monospace text-nowrap"><?= date('M j, Y h:i A', strtotime($mv['created_at'])) ?></td>
+                                        <td class="mv-td-ing">
                                             <div class="fw-semibold text-nt-dark small"><?= sanitize($mv['ingredient_name']) ?></div>
                                             <div class="text-nt-muted" style="font-size: 0.68rem;"><?= sanitize($mv['section']) ?></div>
                                         </td>
-                                        <td class="text-nowrap">
+                                        <td class="mv-td-type text-nowrap">
                                             <span class="badge rounded-pill <?= $mBadge ?>"><?= $mLabel ?></span>
                                             <?php if (!empty($mv['shift']) && $mv['shift'] !== 'ANY'): ?>
                                                 <span class="badge bg-warm-surface border text-nt-dark rounded-pill ms-1" style="font-size: 0.65rem;"><?= sanitize($mv['shift']) ?></span>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="text-end fw-bold font-monospace tabular-nums <?= $delta >= 0 ? 'text-success' : 'text-danger' ?>">
+                                        <td class="mv-td-delta text-end fw-bold font-monospace tabular-nums <?= $delta >= 0 ? 'text-success' : 'text-danger' ?>">
                                             <?= $delta >= 0 ? '+' . $delta : $delta ?>
                                         </td>
-                                        <td class="text-center font-monospace small text-nt-muted tabular-nums">
+                                        <td class="mv-td-flow text-center font-monospace small text-nt-muted tabular-nums">
                                             <?= (int)$mv['before_qty'] ?> &rarr; <strong class="text-nt-dark"><?= (int)$mv['after_qty'] ?></strong>
                                         </td>
-                                        <td class="small"><?= sanitize($mv['actor_name']) ?></td>
-                                        <td class="pe-3 small text-nt-muted"><?= sanitize((string)($mv['remarks'] ?? '—')) ?></td>
+                                        <td class="mv-td-user small"><?= sanitize($mv['actor_name']) ?></td>
+                                        <td class="mv-td-remarks pe-3 small text-nt-muted"><?= sanitize((string)($mv['remarks'] ?? '—')) ?></td>
                                     </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
