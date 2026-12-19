@@ -243,6 +243,9 @@ document.addEventListener('DOMContentLoaded', function() {
 <?php endif; ?>
 <?php if (isset($_GET['logged_out'])): ?>
 <script>
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_POS_CACHE' });
+    }
     Swal.fire({
         icon: 'success',
         title: 'Logged Out',

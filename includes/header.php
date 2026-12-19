@@ -11,8 +11,15 @@ $pageTitle = $pageTitle ?? "Nature's Touch Connect";
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= sanitize($pageTitle) ?></title>
 
-    <!-- Favicon -->
+    <!-- Favicon & PWA Manifest -->
     <link rel="icon" type="image/png" href="<?= sanitize(getLogoUrl()) ?>">
+    <link rel="manifest" href="<?= sanitize($basePath) ?>/manifest.webmanifest">
+    <meta name="theme-color" content="#1B4332">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Nature's Touch">
+    <link rel="apple-touch-icon" href="<?= sanitize(getLogoUrl()) ?>">
 
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">

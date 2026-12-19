@@ -4822,3 +4822,74 @@ html.nt-anim-ready .nt-reveal-scale.is-visible {
     #liveDbTablesTable tr.dbtbl-row .dbtbl-td-size { grid-column: 2; text-align: right; }
 }
 
+
+
+/* --- 17. Offline-Capable POS (PWA) & Automated Backup Status Styles --- */
+.pos-offline-banner {
+    background: linear-gradient(90deg, #8C4A27 0%, #B4690E 100%);
+    color: #FFFDF9;
+    padding: 0.45rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    border-bottom: 1px solid rgba(255, 253, 249, 0.2);
+}
+.pos-conn-pill {
+    border: 1px solid var(--nt-border);
+    background: var(--nt-surface);
+    color: var(--nt-dark);
+    font-size: 0.76rem;
+    transition: var(--transition-fast);
+}
+.pos-conn-pill:hover {
+    border-color: var(--nt-primary);
+    background: var(--nt-sage-tint);
+}
+.pos-conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.pos-conn-pill.nt-conn-online .pos-conn-dot {
+    background: var(--nt-success);
+    box-shadow: 0 0 0 3px rgba(30, 107, 69, 0.2);
+}
+.pos-conn-pill.nt-conn-offline {
+    background: var(--nt-warning-tint);
+    border-color: rgba(180, 105, 14, 0.45);
+    color: var(--nt-wood);
+}
+.pos-conn-pill.nt-conn-offline .pos-conn-dot {
+    background: var(--nt-warning);
+    animation: availPulse 1.8s ease-out infinite;
+}
+.pos-conn-pill.nt-conn-syncing {
+    background: var(--nt-info-tint);
+    border-color: rgba(43, 98, 120, 0.4);
+    color: var(--nt-info);
+}
+.pos-conn-pill.nt-conn-syncing .pos-conn-dot {
+    background: var(--nt-info);
+    animation: availPulse 1.2s ease-out infinite;
+}
+.pos-conn-pill.nt-conn-warn {
+    background: var(--nt-danger-tint);
+    border-color: rgba(184, 50, 50, 0.4);
+    color: var(--nt-danger);
+}
+.pos-conn-pill.nt-conn-warn .pos-conn-dot {
+    background: var(--nt-danger);
+}
+.nt-cron-code {
+    background: #0F291E;
+    color: #FCE9C8;
+    border-radius: 10px;
+    padding: 0.65rem 0.85rem;
+    font-family: var(--nt-font-mono);
+    font-size: 0.78rem;
+    word-break: break-all;
+}

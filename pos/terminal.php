@@ -77,6 +77,17 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
     </div>
   </div>
 
+  <!-- Offline Mode Notification Bar (Visible only while disconnected) -->
+  <div id="posOfflineBanner" class="pos-offline-banner" style="display: none;" role="status" aria-live="polite">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+      <i class="bi bi-wifi-off"></i>
+      <span class="small fw-semibold">Offline POS Mode active &mdash; orders are safely saved on this device and will auto-sync when connection returns.</span>
+    </div>
+    <button type="button" class="btn btn-xs btn-outline-light rounded-pill px-2 text-nowrap" data-bs-toggle="modal" data-bs-target="#offlineQueueModal">
+      View Queue
+    </button>
+  </div>
+
   <!-- Mobile & Tablet Switcher Bar -->
   <div class="pos-mobile-nav d-lg-none p-2 bg-warm-surface border-bottom d-flex gap-2 align-items-center">
     <button type="button" class="btn btn-sm btn-garden flex-fill" id="btnShowMobileMenu">
@@ -98,7 +109,12 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
         <div class="d-flex align-items-center gap-2">
           <h5 class="mb-0 fw-bold font-heading text-nt-dark"><i class="bi bi-grid-3x3-gap-fill me-2 text-nt-primary"></i>Menu Items</h5>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 rounded-pill pos-conn-pill nt-conn-online" id="posOfflineStatusBtn" title="POS Connectivity &amp; Offline Sync Queue">
+            <span class="pos-conn-dot" id="posOfflineDot" aria-hidden="true"></span>
+            <span id="posOfflineLabel" class="small fw-semibold">Online</span>
+            <span class="badge bg-warning text-dark rounded-pill tabular-nums ms-1" id="posOfflineQueueBadge" style="display: none; font-size: 0.65rem;">0</span>
+          </button>
           <button type="button" class="btn btn-sm btn-outline-garden-dark py-1 px-2 d-inline-flex align-items-center gap-1 rounded-pill" id="btnOpenHeldOrders" title="View Held / Parked Orders">
             <i class="bi bi-pause-circle"></i>
             <span class="d-none d-sm-inline">Held</span>
@@ -472,6 +488,43 @@ if (sessionStorage.getItem('nt_pos_focus_mode') === '1') {
     </div>
 </div>
 
+<!-- OFFLINE SYNC QUEUE & PWA MODAL -->
+<div class="modal fade" id="offlineQueueModal" tabindex="-1" aria-labelledby="offlineQueueModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header py-3">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0" id="offlineQueueModalLabel">
+                        <i class="bi bi-cloud-arrow-up me-2 text-nt-gold"></i>Offline POS Queue &amp; Sync
+                    </h6>
+                    <small class="text-white-50" id="posPwaStatusBadge">PWA Offline Cache Ready</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-warm-surface">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <span class="small text-nt-muted">Orders taken offline sync sequentially with idempotency protection so no sale is ever duplicated.</span>
+                    <button type="button" class="btn btn-xs btn-outline-garden-dark rounded-pill d-none" id="btnInstallPosPwa">
+                        <i class="bi bi-phone-flip me-1"></i>Install POS App
+                    </button>
+                </div>
+                <div id="offlineQueueList"></div>
+            </div>
+            <div class="modal-footer py-2 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnClearSyncedQueue" style="display: none;">
+                    <i class="bi bi-check2-all me-1"></i>Clear Synced
+                </button>
+                <div class="d-flex gap-2 ms-auto">
+                    <button type="button" class="btn btn-outline-garden-dark btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-garden btn-sm" id="btnSyncOfflineQueueNow" disabled>
+                        <i class="bi bi-cloud-arrow-up me-1"></i>Sync Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ADMIN-APPROVED VOID / REFUND MODAL -->
 <div class="modal fade" id="voidOrderModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -534,9 +587,12 @@ ob_start();
     };
 </script>
 <?php
+$posOfflineFile = __DIR__ . '/../assets/js/pos-offline.js';
+$posOfflineVer = file_exists($posOfflineFile) ? (string)filemtime($posOfflineFile) : (string)time();
 $posJsFile = __DIR__ . '/../assets/js/pos.js';
 $posJsVer = file_exists($posJsFile) ? (string)filemtime($posJsFile) : (string)time();
 ?>
+<script src="<?= sanitize($basePath) ?>/assets/js/pos-offline.js?v=<?= $posOfflineVer ?>"></script>
 <script src="<?= sanitize($basePath) ?>/assets/js/pos.js?v=<?= $posJsVer ?>"></script>
 <?php
 $extraScripts = ob_get_clean();

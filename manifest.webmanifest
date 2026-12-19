@@ -1,0 +1,26 @@
+{
+  "name": "Nature's Touch POS & Connect",
+  "short_name": "Nature's Touch",
+  "description": "Offline-capable Point-of-Sale and Botanical Cafe Operations Suite for Nature's Touch Garden Food & Cafe.",
+  "start_url": "./pos/terminal.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F4EC",
+  "theme_color": "#1B4332",
+  "categories": ["business", "food", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/images/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -26,7 +26,7 @@ ServerSignature Off
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
     # Block web access to internal directories even if uploaded to public_html
-    RewriteRule ^(config|includes|schema|backups|storage|tests|postman|iot|graphify-out|\.git|\.postman)(/|$) - [F,L,NC]
+    RewriteRule ^(config|includes|schema|backups|storage|tests|postman|iot|cli|graphify-out|\.git|\.postman)(/|$) - [F,L,NC]
 </IfModule>
 
 # 4. Protect Hidden Dotfiles (.env, .htaccess, .gitignore, etc.)
@@ -51,8 +51,16 @@ ServerSignature Off
     </IfModule>
 </FilesMatch>
 
-# 6. Enforce Character Encoding
+# 6. Enforce Character Encoding & PWA Manifest / Service Worker Headers
 AddDefaultCharset UTF-8
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
+<FilesMatch "^sw\.js$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </IfModule>
+</FilesMatch>
 
 # 7. Enable GZIP Compression for Fast Page Delivery
 <IfModule mod_deflate.c>

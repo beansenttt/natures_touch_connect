@@ -414,18 +414,50 @@ function bindEventListeners() {
     if (newOrderBtn) newOrderBtn.addEventListener('click', newOrder);
 }
 
+async function applyPendingStockOffsets(rawProducts) {
+    if (!Array.isArray(rawProducts)) return [];
+    let pendingMap = {};
+    if (window.PosOffline && typeof window.PosOffline.getPendingQtyByMenuItem === 'function') {
+        try { pendingMap = await window.PosOffline.getPendingQtyByMenuItem(); } catch (e) {}
+    }
+    return rawProducts.map(item => {
+        const copy = Object.assign({}, item);
+        const queuedQty = pendingMap[parseInt(copy.id, 10)] || 0;
+        if (parseInt(copy.track_stock || 0, 10) === 1 && queuedQty > 0) {
+            copy.stock_qty = Math.max(0, (parseInt(copy.stock_qty || 0, 10)) - queuedQty);
+        }
+        return copy;
+    });
+}
+
 function fetchProducts() {
     fetch(`${POS_CONFIG.basePath}/api/menu_data.php?available_only=1`)
-        .then(response => response.json())
-        .then(data => {
-            products = Array.isArray(data) ? data : [];
+        .then(response => {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+        })
+        .then(async data => {
+            const raw = Array.isArray(data) ? data : [];
+            if (window.PosOffline && typeof window.PosOffline.saveMenuCache === 'function') {
+                window.PosOffline.saveMenuCache(raw);
+            }
+            products = await applyPendingStockOffsets(raw);
             renderProducts();
         })
-        .catch(error => {
-            console.error('Error fetching products:', error);
+        .catch(async error => {
+            console.warn('Live menu fetch unavailable, checking offline cache:', error);
+            if (window.PosOffline && typeof window.PosOffline.loadMenuCache === 'function') {
+                const cached = window.PosOffline.loadMenuCache();
+                if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
+                    products = await applyPendingStockOffsets(cached.items);
+                    renderProducts();
+                    return;
+                }
+            }
             Swal.fire('Error', 'Failed to load menu items', 'error');
         });
 }
+window.fetchProducts = fetchProducts;
 
 function getCartQtyForItem(itemId) {
     return cart.reduce((sum, c) => sum + (parseInt(c.id, 10) === parseInt(itemId, 10) ? c.quantity : 0), 0);
@@ -966,6 +998,69 @@ function syncGlobalCsrfFromPos(newToken) {
         inp.value = newToken;
     });
 }
+window.syncGlobalCsrfFromPos = syncGlobalCsrfFromPos;
+
+function buildOfflineReceiptPreview(method, tenderedValue, orderType, tableNumber, gcashRef) {
+    const totals = calculateTotals();
+    const changeAmt = method === 'cash' ? Math.max(0, Math.round((tenderedValue - totals.total) * 100) / 100) : 0;
+    return {
+        items: cart.map(item => ({
+            id: item.id,
+            item_name: item.name,
+            size_label: item.size_label || null,
+            item_notes: item.notes || '',
+            unit_price: item.price,
+            quantity: item.quantity,
+            line_total: Math.round(item.price * item.quantity * 100) / 100
+        })),
+        subtotal: totals.subtotal,
+        tax: totals.tax,
+        discount: totals.discount,
+        discount_type: discountState.type,
+        total: totals.total,
+        payment_method: method,
+        payment_reference: method === 'gcash' ? gcashRef : '',
+        amount_tendered: parseFloat(tenderedValue),
+        change_amount: changeAmt,
+        order_type: orderType,
+        table_number: tableNumber
+    };
+}
+
+async function queueOrderOfflineAndFinish(payload, receiptPreview) {
+    if (!window.PosOffline || typeof window.PosOffline.enqueueOrder !== 'function') {
+        Swal.fire('Offline', 'Offline queue is unavailable in this browser.', 'error');
+        return;
+    }
+    try {
+        const entry = await window.PosOffline.enqueueOrder(payload, receiptPreview);
+        clearPendingCheckout();
+        showReceipt(entry.receipt_preview);
+        cart = [];
+        resetPosOrderMeta();
+        renderCart();
+        const cached = window.PosOffline.loadMenuCache();
+        if (cached && Array.isArray(cached.items)) {
+            products = await applyPendingStockOffsets(cached.items);
+            renderProducts();
+        }
+        const cashEl = document.getElementById('cashTendered');
+        if (cashEl) cashEl.value = '';
+
+        Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'info',
+            title: `Saved offline (${entry.offline_ref}) — will auto-sync`,
+            showConfirmButton: false,
+            timer: 3200,
+            timerProgressBar: true
+        });
+    } catch (err) {
+        console.error('Offline queue error:', err);
+        Swal.fire('Queue Error', 'Unable to save order to offline storage.', 'error');
+    }
+}
 
 function processCheckout(method, tenderedValue) {
     if (checkoutInFlight) return;
@@ -996,6 +1091,14 @@ function processCheckout(method, tenderedValue) {
         discount_id_ref: discountState.idRef,
         csrf_token: POS_CONFIG.csrfToken
     };
+
+    const receiptPreview = buildOfflineReceiptPreview(method, tenderedValue, orderType, tableNumber, gcashRef);
+
+    // Offline-Capable POS Mode: queue immediately when browser is offline
+    if (!navigator.onLine && window.PosOffline) {
+        queueOrderOfflineAndFinish(payload, receiptPreview);
+        return;
+    }
 
     setCheckoutBusy(true);
 
@@ -1034,8 +1137,8 @@ function processCheckout(method, tenderedValue) {
             const cashEl = document.getElementById('cashTendered');
             if (cashEl) cashEl.value = '';
         } else if (status >= 500) {
-            // Keep pendingCheckout key so retry is safe
-            promptCheckoutRecovery(method, tenderedValue, (data && data.message) || 'Server error while finishing order.');
+            // Keep pendingCheckout key so retry or offline queueing is safe
+            promptCheckoutRecovery(method, tenderedValue, (data && data.message) || 'Server error while finishing order.', payload, receiptPreview);
         } else {
             // Definitive 4xx rejection (e.g., invalid cart/cash/auth) -> clear idempotency key
             if (status === 400 || status === 409) {
@@ -1050,24 +1153,32 @@ function processCheckout(method, tenderedValue) {
         promptCheckoutRecovery(
             method,
             tenderedValue,
-            'Connection was interrupted before the receipt arrived. Retrying safely checks for the original receipt and prevents duplicate sales.'
+            'Connection was interrupted before the receipt arrived. You can queue this order offline to auto-sync once internet returns, or retry immediately without duplicating the sale.',
+            payload,
+            receiptPreview
         );
     });
 }
 
-function promptCheckoutRecovery(method, tenderedValue, message) {
+function promptCheckoutRecovery(method, tenderedValue, message, payload = null, receiptPreview = null) {
+    const canQueue = Boolean(payload && receiptPreview && window.PosOffline);
     Swal.fire({
         icon: 'warning',
         title: 'Connection Interrupted',
         text: message,
         showCancelButton: true,
+        showDenyButton: canQueue,
         confirmButtonColor: '#1B4332',
+        denyButtonColor: '#B4690E',
         cancelButtonColor: '#5A655C',
         confirmButtonText: 'Retry & Recover Receipt',
+        denyButtonText: 'Queue Offline & Continue',
         cancelButtonText: 'Keep Cart'
     }).then((result) => {
         if (result.isConfirmed) {
             processCheckout(method, tenderedValue);
+        } else if (result.isDenied && canQueue) {
+            queueOrderOfflineAndFinish(payload, receiptPreview);
         }
     });
 }
@@ -1090,8 +1201,17 @@ function showReceipt(order) {
 
     const statusBanner = document.getElementById('receiptStatusBanner');
     if (statusBanner) {
-        if (order.status && order.status !== 'completed') {
+        if (order.status === 'offline_queued' || order.is_offline_queued) {
             statusBanner.style.display = 'block';
+            statusBanner.style.background = 'var(--nt-warning-tint)';
+            statusBanner.style.color = 'var(--nt-warning)';
+            statusBanner.style.borderColor = 'var(--nt-warning)';
+            statusBanner.textContent = 'OFFLINE QUEUED — AUTO-SYNC PENDING';
+        } else if (order.status && order.status !== 'completed') {
+            statusBanner.style.display = 'block';
+            statusBanner.style.background = 'var(--nt-danger-tint)';
+            statusBanner.style.color = 'var(--nt-danger)';
+            statusBanner.style.borderColor = 'var(--nt-danger)';
             statusBanner.textContent = `${order.status.toUpperCase()}${order.void_reason ? ' — ' + order.void_reason : ''}`;
         } else {
             statusBanner.style.display = 'none';
@@ -1157,6 +1277,7 @@ function showReceipt(order) {
     const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('receiptModal'));
     modal.show();
 }
+window.showReceipt = showReceipt;
 
 function setReceiptPaperWidth(width) {
     const dlg = document.querySelector('#receiptModal .modal-dialog');
