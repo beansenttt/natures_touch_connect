@@ -1,77 +1,89 @@
-# Nature's Touch Connect — Modular Layered Architecture (MVC-Aligned Code Map)
+# Nature's Touch Connect — PHP MVC Architecture & Live Code Locator
 
-> **Purpose:** Instant architectural & line-by-line guide for developers, groupmates, and live panel walkthroughs. Every visible UI feature, API endpoint, security defense, PWA offline worker, IoT handler, and automated backup job is mapped directly to its exact file and line numbers.
+> **Purpose:** Complete Model-View-Controller (MVC) code map for VS Code, GitHub, cPanel, and live capstone panel walkthroughs. Every visible screen, API endpoint, security defense, offline PWA worker, IoT handler, and automated backup job maps directly to its exact `app/` MVC file and verified line numbers.
 
 ---
 
-## 1. Layered Architecture Overview (MVC Mapping)
+## 1. Real MVC Directory Structure (`app/`)
 
-Nature's Touch Connect uses a **Modular Layered Web Architecture** optimized for PHP 8 + MySQL (XAMPP & Namecheap cPanel shared hosting) with clear separation of concerns:
+All application logic lives inside **`app/`** (web-blocked with `403 Forbidden` via `app/.htaccess` and root `.htaccess`), while root URL folders (`public/`, `auth/`, `pos/`, `admin/`, `api/`) act as thin 4-line route entrypoints so every live URL and ESP32 hardware endpoint remains 100% stable:
 
-| MVC Role | Project Folders / Files | Responsibility |
+```text
+natures-touch-connect/
+├── app/                          # Core MVC Application (403 Forbidden to direct HTTP access)
+│   ├── .htaccess                 # Require all denied
+│   ├── bootstrap.php             # Central autoloader & NT_ROOT / NT_APP_DIR constants
+│   ├── Core/                     # Framework & Security Primitives
+│   │   ├── Database.php          # PDO Singleton (native prepared statements)
+│   │   ├── Security.php          # Sessions, RBAC, CSRF, XSS, CSV safety, Brute-Force, Audit Logs
+│   │   ├── RateLimiter.php       # File-backed API & login rate limiting
+│   │   └── View.php              # Clean MVC View::render() template engine
+│   ├── Models/                   # Domain & Data Engines
+│   │   ├── InventoryModel.php    # 113 Cafe Ingredients, row-locked stock updates & void restore
+│   │   ├── BackupModel.php       # Pure-PHP PDO SQL dump/restore, IoT shield & Auto-Backup engine
+│   │   └── IoTModel.php          # ESP32 X-IOT-KEY auth, DHT22 climate & RC522 RFID attendance
+│   ├── Controllers/              # Request Handling & Business Logic (11 Controller Classes)
+│   │   ├── PublicController.php        # home(), menu()
+│   │   ├── AuthController.php          # login(), logout()
+│   │   ├── PosController.php           # terminal(), checkoutApi(), voidOrderApi(), recentOrdersApi(), ordersSearchApi(), menuDataApi(), csrfRefreshApi()
+│   │   ├── AdminDashboardController.php# index() (KPIs, charts, date filters, sales CSV)
+│   │   ├── AdminMenuController.php     # index(), toggleItemApi()
+│   │   ├── AdminInventoryController.php# index() (113 ingredients, stock in/out, spoilage, CSV)
+│   │   ├── AdminGalleryController.php  # index() (photo upload/CRUD)
+│   │   ├── AdminStaffController.php    # index(), updateProfileApi() (staff CRUD & RFID cards)
+│   │   ├── AdminAuditController.php    # index() (audit trail & receipt logs)
+│   │   ├── AdminBackupController.php   # index(), autoBackupTickApi()
+│   │   └── IoTController.php           # monitorPage(), statusApi(), environmentApi(), attendanceApi(), adminDataApi()
+│   └── Views/                    # Pure HTML/PHP Presentation Templates
+│       ├── layouts/              # header.php, navbar.php, footer.php
+│       ├── public/               # home.view.php, menu.view.php
+│       ├── auth/                 # login.view.php
+│       ├── pos/                  # terminal.view.php
+│       └── admin/                # dashboard, manage_menu, manage_inventory, manage_gallery, manage_staff, iot_monitor, audit_logs, backup_recovery (.view.php)
+├── public/, auth/, pos/, admin/, api/  # Thin 4-line route entrypoints delegating to Controllers
+├── config/, includes/                  # 2-line backward-compatibility shims pointing to app/
+├── assets/                             # CSS (style.css), JS (pos.js, pos-offline.js, dashboard.js, iot_monitor.js), images
+├── manifest.webmanifest & sw.js        # Offline-Capable POS Mode (PWA + Background Sync)
+├── cli/auto_backup.php                 # Strictly CLI-only cPanel Cron Runner (HTTP 403 blocked)
+├── schema/                             # database_setup.sql + migrations/001..006
+├── backups/                            # Protected SQL Snapshot Vault (HTTP 403 blocked)
+└── iot/natures_touch_esp32/            # ESP32 DHT22 + RC522 RFID firmware (gitignored secrets.h)
+```
+
+---
+
+## 2. Exact Feature → MVC File & Line Lookup
+
+### Core & Security (`app/Core/`, `.htaccess`)
+| Capability | Exact MVC File & Line |
+| :--- | :--- |
+| **PDO Singleton & SQLi Prevention (`ATTR_EMULATE_PREPARES => false`)** | `app/Core/Database.php` (L7, L34, L79) |
+| **Hardened Sessions, Security Headers & CSP (`worker-src 'self'`)** | `app/Core/Security.php` (L23, L74–L84) |
+| **CSRF Token Generation & `hash_equals()` Validation** | `app/Core/Security.php` (L87–L94) |
+| **RBAC Guards (`requireAuth`, `requireApiAuth`)** | `app/Core/Security.php` (L178–L203) |
+| **XSS & CSV Formula Neutralization (`sanitize`, `safeJsonForHtml`, `csvSafeCell`)** | `app/Core/Security.php` (L232–L251) |
+| **Brute-Force Lockout & Audit Trail** | `app/Core/Security.php` (L333, L613), `app/Core/RateLimiter.php` |
+| **MVC Template Renderer (`View::render`)** | `app/Core/View.php` (L11) |
+| **Apache HTTPS Redirect & `403 Forbidden` on `app/`, `cli/`, `.env`, `backups/`** | `.htaccess` (L22–L65), `app/.htaccess`, `cli/.htaccess` |
+
+### Controllers & Views (`app/Controllers/`, `app/Views/`)
+| Feature on Screen | Controller (Logic) | View (HTML/UI) |
 | :--- | :--- | :--- |
-| **View / Presentation Layer** | `public/`, `pos/`, `admin/`, `auth/`, `includes/`, `assets/` | Customer storefront, POS terminal UI, Admin modules, shared sidebar/navbar/footer, responsive CSS & client JS. |
-| **Controller / API Layer** | `api/*.php` | JSON REST endpoints for POS checkout, voids, CSRF heartbeat, live menu/order search, ESP32 telemetry & RFID attendance, and scheduled backup ticks. |
-| **Model / Service Layer** | `config/*.php` | Reusable domain engines: PDO Singleton (`database.php`), Auth/RBAC/CSRF/XSS/Audit (`security.php`), Rate Limiting (`rate_limiter.php`), Inventory & Stock Transactions (`inventory.php`), Backup/Restore & Scheduler (`backup.php`), IoT Helpers (`iot.php`). |
-| **Offline PWA & Sync Layer** | `manifest.webmanifest`, `sw.js`, `assets/js/pos-offline.js` | Installable PWA manifest, Service Worker cache & Background Sync (`nt-pos-sync`), IndexedDB durable offline order queue, sequential auto-sync. |
-| **Automation / CLI Layer** | `cli/auto_backup.php` | Strictly CLI-only cron runner (`403 Forbidden` over HTTP) for unattended Namecheap cPanel / Task Scheduler database backups. |
-| **Data & Schema Layer** | `schema/`, `backups/` | Base SQL (`database_setup.sql`), versioned migrations (`001`–`006`), and `.htaccess`-protected SQL snapshot vault. |
-| **IoT Hardware Layer** | `iot/natures_touch_esp32/` | ESP32 firmware (`natures_touch_esp32.ino` + gitignored `secrets.h`) driving DHT22 climate sensor + RC522 RFID reader. |
-| **Quality Assurance Layer** | `run_tests.py`, `tests/` | Isolated 125-test automated suite with zero operational DB drift verification. |
+| **Public Home, Live Climate Pill & Featured Favorites** | `app/Controllers/PublicController.php` (`home()` L8) | `app/Views/public/home.view.php` |
+| **Public Live Menu, Category Tabs & Drink Sizes** | `app/Controllers/PublicController.php` (`menu()` L40) | `app/Views/public/menu.view.php` |
+| **Discreet Bottom-Right `🔒 Staff` Link & Mobile Sidebar** | — | `app/Views/layouts/footer.php`, `app/Views/layouts/navbar.php` |
+| **Staff Login (`password_verify`, `session_regenerate_id`) & Logout** | `app/Controllers/AuthController.php` (`login()` L8, L66, L72; `logout()` L121) | `app/Views/auth/login.view.php` |
+| **POS Terminal, Atomic Checkout & Idempotency Key** | `app/Controllers/PosController.php` (`terminal()` L10, `checkoutApi()` L85, L266) | `app/Views/pos/terminal.view.php`, `assets/js/pos.js` |
+| **Admin-Approved Void / Refund (Password or RFID) & Stock Restore** | `app/Controllers/PosController.php` (`voidOrderApi()` L610, L789) | `app/Views/pos/terminal.view.php` |
+| **Offline-Capable POS Mode (PWA + IndexedDB + Background Sync)** | `app/Controllers/PosController.php` (`csrfRefreshApi()`) | `manifest.webmanifest`, `sw.js`, `assets/js/pos-offline.js` |
+| **Admin Analytics Dashboard, Top 10, Peak Hours & Sales CSV** | `app/Controllers/AdminDashboardController.php` (`index()` L8, L82, L201, L233) | `app/Views/admin/dashboard.view.php`, `assets/js/dashboard.js` |
+| **Menu CRUD, Categories, Drink Variants & Featured Toggle** | `app/Controllers/AdminMenuController.php` (`index()`, `toggleItemApi()`) | `app/Views/admin/manage_menu.view.php` |
+| **Inventory & Stocks (113 Cafe Ingredients across 14 Sections)** | `app/Controllers/AdminInventoryController.php` (`index()` L8, L113, L131, L253) | `app/Views/admin/manage_inventory.view.php` |
+| **Gallery Management, Staff & RFID Binding, Audit Logs** | `AdminGalleryController.php`, `AdminStaffController.php`, `AdminAuditController.php` | `app/Views/admin/manage_gallery`, `manage_staff`, `audit_logs` |
+| **Backup, Recovery, Live IoT Shield & Automated Scheduled Backups** | `app/Controllers/AdminBackupController.php` (`index()` L8, L74, L107, L217, L247; `autoBackupTickApi()` L287) | `app/Views/admin/backup_recovery.view.php`, `cli/auto_backup.php` |
+| **ESP32 IoT Climate & Contactless RFID Attendance** | `app/Controllers/IoTController.php` (`monitorPage()` L8, `statusApi()` L91, `environmentApi()` L127, `attendanceApi()` L203, `adminDataApi()` L386) | `app/Views/admin/iot_monitor.view.php`, `iot/natures_touch_esp32/` |
 
----
-
-## 2. Exact Feature → File & Line Locator
-
-### Public Storefront (`public/`, `includes/`)
-- **Live Garden Climate Pill (ESP32 DHT22):** `public/index.php` (L15)
-- **Featured Favorites Query (`is_featured DESC`):** `public/index.php` (L23)
-- **Public Menu, Categories & Drink Sizes:** `public/menu.php` (L11–L71)
-- **Discreet Bottom-Right `🔒 Staff` Portal Link:** `includes/footer.php` (L193)
-- **PWA Manifest & Theme Meta Tags:** `includes/header.php` (L16–L22)
-- **Role-Aware Admin Sidebar & Mobile Drawer (with Account → Profile / Sign Out):** `includes/navbar.php` (L41–L143)
-
-### Authentication, RBAC & Security (`auth/`, `config/`, `.htaccess`)
-- **PDO Native Prepared Statements (`ATTR_EMULATE_PREPARES => false`):** `config/database.php` (L7, L34, L79)
-- **Hardened Sessions, Security Headers & CSP (`worker-src 'self'`):** `config/security.php` (L23, L74–L84)
-- **CSRF Token Generation & `hash_equals()` Verification:** `config/security.php` (L87–L94)
-- **Role-Based Guards (`requireAuth`, `requireApiAuth`):** `config/security.php` (L178–L203)
-- **XSS & CSV Formula Sanitization (`sanitize`, `safeJsonForHtml`, `csvSafeCell`):** `config/security.php` (L232–L251)
-- **Brute-Force Lockout & Audit Trail:** `config/security.php` (L333–L381, L613), `config/rate_limiter.php` (L70–L151)
-- **Login Verification (`password_verify`, `session_regenerate_id`):** `auth/login.php` (L26, L63, L69)
-- **Logout + PWA Runtime Cache Purge (`CLEAR_POS_CACHE`):** `auth/logout.php` (L10–L35), `auth/login.php` (L247)
-- **Apache HTTPS Redirect & `403 Forbidden` Directory/File Firewall:** `.htaccess` (L22–L65)
-
-### Point-of-Sale Terminal & Offline PWA Mode (`pos/`, `api/`, `sw.js`, `assets/js/`)
-- **POS Terminal UI, Offline Banner, Connectivity Pill & Queue Modal:** `pos/terminal.php` (L81–L120, L492–L525, L590–L596)
-- **PWA App Manifest:** `manifest.webmanifest`
-- **Service Worker (Static/Runtime Cache, Logout Purge & Background Sync `nt-pos-sync`):** `sw.js` (L13–L14, L61–L62, L197–L297)
-- **IndexedDB Durable Queue, Sequential Auto-Sync & Install Prompt:** `assets/js/pos-offline.js` (L41, L189, L249, L580, L605)
-- **Authenticated CSRF Refresh Heartbeat (for Offline Reconnect Sync):** `api/pos_csrf.php` (L18–L27)
-- **POS Cart, Discounts, Hold Orders, Offline Checkout Queue & Stock Offsets:** `assets/js/pos.js` (L417–L455, L1003–L1105)
-- **Atomic Server Checkout (`beginTransaction`, Idempotency Key, Server Discount Math):** `api/pos_checkout.php` (L36–L97, L198–L470)
-- **Void / Refund with Admin Password or RFID Approval & Stock Restore:** `api/order_void.php` (L78–L183)
-
-### Inventory & Stocks (`admin/manage_inventory.php`, `config/inventory.php`)
-- **113 Official Cafe Ingredients (14 Sections) Migration & Seed:** `schema/migrations/006_ingredient_inventory.php` (L12–L32)
-- **Transactional Stock Engine (Row Locks + Idempotent Void Restore):** `config/inventory.php` (L101, L193, L239, L293)
-- **Stock In/Out (AM/PM), Spoilage, Bulk Restock Low & CSV Exports:** `admin/manage_inventory.php` (L21, L109–L249)
-
-### Admin Analytics, Menu, Gallery, Staff & Audit (`admin/`)
-- **Dashboard Date Filters, Sales CSV, Top 10, Peak Hours & Climate-vs-Sales:** `admin/dashboard.php` (L78, L197–L294), `assets/js/dashboard.js` (L36–L219)
-- **Menu CRUD, Categories, Drink Size Variants & Featured Star Toggle:** `admin/manage_menu.php` (L121, L134, L179)
-- **Gallery Image Upload & Validation:** `admin/manage_gallery.php` (L25–L118)
-- **Staff Accounts & RFID Card UID Binding:** `admin/manage_staff.php` (L15–L65)
-- **System Audit Trail & POS Transaction Exports:** `admin/audit_logs.php` (L17–L78)
-
-### Automated Backups & Recovery (`config/backup.php`, `cli/`, `api/`, `admin/backup_recovery.php`)
-- **Pure-PHP PDO SQL Dump & Safe Restore with Live IoT Shield:** `config/backup.php` (L77, L165, L354, L381)
-- **Automated Backup Schedule, File Lock & Retention Pruning (`auto_*` only):** `config/backup.php` (L451–L645)
-- **CLI Cron Runner (Strictly CLI-Only, HTTP 403 Blocked):** `cli/auto_backup.php` (L13–L35), `cli/.htaccess`
-- **Opportunistic In-App Auto-Backup Tick (15-min Staff Heartbeat):** `api/auto_backup_tick.php` (L20–L45), `includes/footer.php` (L480–L492)
-- **Admin Backup & Recovery Center + Schedule Controls + cPanel Cron Command:** `admin/backup_recovery.php` (L70–L255, L368–L475)
-
-### ESP32 IoT Telemetry & Contactless RFID Attendance (`iot/`, `api/`, `admin/iot_monitor.php`)
-- **ESP32 Firmware (DHT22 + RC522 RFID + `X-IOT-KEY` from gitignored `secrets.h`):** `iot/natures_touch_esp32/natures_touch_esp32.ino` (L9–L41, L539, L693, L759)
-- **IoT Climate & Attendance APIs:** `api/iot_environment.php` (L18, L56), `api/iot_attendance.php` (L18, L30, L115–L174)
-- **Admin IoT & Attendance Monitor:** `admin/iot_monitor.php` (L26–L270)
+### Models (`app/Models/`)
+- **`app/Models/InventoryModel.php`**: `ensureEnhancedSchema()` (L10), `adjustMenuItemStock()` (L101), `restoreOrderStockOnce()` (L193), `getIngredientInventorySummary()` (L239), `adjustIngredientStock()` (L293)
+- **`app/Models/BackupModel.php`**: `generateSqlBackup()` (L77), `saveServerBackupSnapshot()` (L165), `NT_IOT_PROTECTED_TABLES` (L361), `restoreSqlBackup()` (L388), `pruneOldAutoBackups()` (L556), `runAutomatedBackup()` (L584)
+- **`app/Models/IoTModel.php`**: `requireIotDeviceAuth()` (L56), `normalizeRfidUid()` (L93), `getLatestEnvironmentReading()` (L262)

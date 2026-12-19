@@ -26,7 +26,7 @@ ServerSignature Off
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
     # Block web access to internal directories even if uploaded to public_html
-    RewriteRule ^(config|includes|schema|backups|storage|tests|postman|iot|cli|graphify-out|\.git|\.postman)(/|$) - [F,L,NC]
+    RewriteRule ^(app|config|includes|schema|backups|storage|tests|postman|iot|cli|graphify-out|\.git|\.postman)(/|$) - [F,L,NC]
 </IfModule>
 
 # 4. Protect Hidden Dotfiles (.env, .htaccess, .gitignore, etc.)
